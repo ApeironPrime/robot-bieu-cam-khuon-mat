@@ -17,18 +17,18 @@
 <section class="robot-card" aria-label="Robot biểu cảm">
 <div class="robot-stage"><canvas id="robot-face" role="img" aria-label="Robot đang chờ camera"></canvas><div class="robot-caption"><span class="status-dot" aria-hidden="true"></span><span id="expression-label">Chờ camera</span></div></div>
 <div class="conversation" aria-label="Trò chuyện với robot">
-<p id="robot-message" class="robot-message" role="status" aria-live="polite">Mình ở đây. Bạn cứ tự nhiên nhé.</p>
+<p id="robot-message" class="robot-message" lang="ja" role="status" aria-live="polite">こんにちは。よかったら、少しお話ししませんか。</p>
 <p id="your-message" class="your-message" hidden></p>
-<div id="quick-replies" class="quick-replies" hidden><button type="button">Mình ổn</button><button type="button">Để sau nhé</button></div>
-<form id="reply-form" hidden><label for="reply-text" hidden>Trả lời robot</label><input id="reply-text" type="text" maxlength="500" placeholder="Bạn muốn chia sẻ điều gì?" autocomplete="off"><button type="submit">Gửi</button></form>
-<p class="conversation-note">Robot có thể hiểu nhầm nét mặt. Bạn không cần trả lời nếu không muốn.</p>
+<div id="quick-replies" class="quick-replies" hidden><button type="button" lang="ja">大丈夫です</button><button type="button" lang="ja">あとで</button></div>
+<form id="reply-form"><label for="reply-text" hidden>Trả lời robot</label><input id="reply-text" type="text" maxlength="500" lang="ja" placeholder="話したいことを書いてください" autocomplete="off"><button type="submit" lang="ja">送信</button></form>
+<p id="chat-provider" class="conversation-note" role="status">Gemini · 日本語</p><p class="conversation-note">Robot có thể hiểu nhầm nét mặt. Bạn không cần trả lời nếu không muốn.</p>
 </div>
 <div class="camera-actions"><button id="camera-start" disabled>Đang khởi tạo…</button><button id="camera-stop" disabled hidden>Tắt camera</button><button id="model-retry" hidden>Thử lại</button></div>
 <p id="camera-status" role="status">Đang tải bộ nhận diện khuôn mặt…</p>
 </section>
 <p class="note">Khi một biểu cảm giữ ổn định vài giây, robot sẽ hỏi thăm bạn.</p>
-<footer>Camera chỉ dùng để điều khiển biểu cảm, không hiển thị hình ảnh.<br>Xử lý trên máy, không thu âm hoặc lưu video.</footer>
+<footer>Camera chỉ dùng để điều khiển biểu cảm, không hiển thị hình ảnh.<br>Ảnh được xử lý trên máy, không thu âm hoặc lưu video.<br>Mô tả biểu cảm và tin nhắn được gửi tới Gemini để tạo câu trả lời tiếng Nhật.</footer>
 </main>
-<script type="module" src="./robot-face.mjs?v=11"></script><script type="module" src="./conversation.mjs?v=11"></script><script type="module" src="./camera.mjs?v=11"></script>
+<script type="module" src="./robot-face.mjs?v=12"></script><script type="module" src="./conversation.mjs?v=12"></script><script type="module" src="./camera.mjs?v=12"></script>
 </body>
 </html>

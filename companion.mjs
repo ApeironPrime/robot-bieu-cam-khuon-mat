@@ -12,11 +12,11 @@ export function expressionCue(m){
  return null;
 }
 export const CHECK_INS={
- sadLike:{hold:4000,text:'Mình thấy nét mặt bạn có vẻ buồn. Có chuyện gì làm bạn buồn không?'},
- smiling:{hold:2500,text:'Thấy bạn cười rồi. Hôm nay có chuyện gì vui vậy?'},
- tenseLike:{hold:4000,text:'Bạn có vẻ đang căng thẳng. Bạn có muốn chia sẻ chuyện gì đang xảy ra không?'},
- surprised:{hold:1800,text:'Có điều gì khiến bạn bất ngờ vậy?'},
- eyesClosed:{hold:3000,text:'Bạn có muốn nghỉ mắt một chút không?'}
+ sadLike:{hold:4000,text:'少し元気がないように見えます。何かありましたか？'},
+ smiling:{hold:2500,text:'笑顔ですね。何かうれしいことがありましたか？'},
+ tenseLike:{hold:4000,text:'少し緊張しているように見えます。よかったら話してみませんか？'},
+ surprised:{hold:1800,text:'何かびっくりすることがありましたか？'},
+ eyesClosed:{hold:3000,text:'少し目を休めませんか？'}
 };
 export class Companion{
  constructor(){this.candidate=null;this.since=null;this.lastSample=null;this.nextPrompt=0;this.pending=false;this.latched=null;this.neutralSince=null;this.lastByCue=new Map();}
@@ -42,11 +42,13 @@ export class Companion{
   const message=String(text).trim().slice(0,500);if(!message)return null;
   const normalized=message.normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/[đĐ]/g,'d').toLowerCase();
   this.pending=false;this.candidate=null;this.since=null;this.nextPrompt=Math.max(this.nextPrompt,now+60000);
-  if(/de sau|khong muon|dung hoi|khong hoi|de minh yen/.test(normalized)){
+  this.lastReplyIntent='share';
+  if(/de sau|khong muon|dung hoi|khong hoi|de minh yen/.test(normalized)||/あとで|後で|今は話したくない|聞かないで|やめて/.test(message)){
+   this.lastReplyIntent='defer';
    this.nextPrompt=Math.max(this.nextPrompt,now+300000);
-   return 'Được, mình sẽ không hỏi thêm trong lúc này.';
+   return 'わかりました。今はそっとしておきますね。';
   }
-  if(/minh on|toi on|khong buon|chi thu|dang thu|test/.test(normalized))return 'Ừ, cảm ơn bạn đã nói. Mình chỉ đoán từ nét mặt nên có thể hiểu nhầm.';
-  return 'Cảm ơn bạn đã chia sẻ. Bạn có muốn kể thêm chuyện gì đã xảy ra không?';
+  if(/minh on|toi on|khong buon|chi thu|dang thu|test/.test(normalized)||/大丈夫|元気です|悲しくない|テスト|試して/.test(message)){this.lastReplyIntent='correction';return '教えてくれてありがとう。表情だけでは気持ちがわからないこともありますね。';}
+  return '話してくれてありがとう。よかったら、もう少し聞かせてください。';
  }
 }

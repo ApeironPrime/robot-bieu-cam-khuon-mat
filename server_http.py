@@ -1,0 +1,49 @@
+"""Loopback HTTP boundary: serve app assets, keep .env and Git metadata private."""
+import http.server
+import json
+from urllib.parse import unquote,urlsplit
+from gemini_backend import ChatError
+
+STATIC_FILES={'robot-camera.html','robot-face.mjs','camera.mjs','expression.mjs','conversation.mjs','companion.mjs','vendor/vision_bundle.mjs','vendor/face_landmarker.task','vendor/wasm/vision_wasm_internal.js','vendor/wasm/vision_wasm_internal.wasm','vendor/wasm/vision_wasm_nosimd_internal.js','vendor/wasm/vision_wasm_nosimd_internal.wasm'}
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    extensions_map={**http.server.SimpleHTTPRequestHandler.extensions_map,'.mjs':'text/javascript','.wasm':'application/wasm'}
+    def log_message(self,*_args):pass
+    def end_headers(self):
+        self.send_header('Permissions-Policy','camera=(self), microphone=()')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Cache-Control','no-store' if self.path.startswith('/api/') else 'no-cache')
+        super().end_headers()
+    def valid_host(self):
+        port=self.server.server_port
+        return self.headers.get('Host') in (f'127.0.0.1:{port}',f'localhost:{port}')
+    def send_json(self,status,data):
+        body=json.dumps(data,ensure_ascii=False).encode();self.send_response(status);self.send_header('Content-Type','application/json; charset=utf-8');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
+    def static_allowed(self):
+        path=unquote(urlsplit(self.path).path)
+        if path=='/':self.path='/robot-camera.html';return True
+        return path.lstrip('/') in STATIC_FILES and path.startswith('/') and '\\' not in path
+    def do_GET(self):
+        if not self.valid_host():self.send_error(403);return
+        if urlsplit(self.path).path=='/api/status':self.send_json(200,{'provider':'gemini','configured':bool(self.server.chat.key),'model':self.server.chat.model,'language':'ja'});return
+        if not self.static_allowed():self.send_error(404);return
+        super().do_GET()
+    def do_HEAD(self):
+        if not self.valid_host() or not self.static_allowed():self.send_error(404);return
+        super().do_HEAD()
+    def do_OPTIONS(self):self.send_error(403)
+    def do_POST(self):
+        if not self.valid_host():self.send_error(403);return
+        origin=self.headers.get('Origin');expected='http://'+self.headers.get('Host','')
+        if (origin and origin!=expected) or self.headers.get('X-Robot-Client')!='1' or self.headers.get('Sec-Fetch-Site')=='cross-site':self.send_error(403);return
+        if urlsplit(self.path).path!='/api/chat':self.send_error(404);return
+        if self.headers.get('Content-Type','').split(';')[0]!='application/json':self.send_error(415);return
+        try:
+            length=int(self.headers.get('Content-Length','0'))
+            if length<1 or length>16384:self.send_error(413);return
+            payload=json.loads(self.rfile.read(length))
+            self.send_json(200,self.server.chat.reply(payload))
+        except (ValueError,UnicodeDecodeError):self.send_json(400,{'error':'invalid_json','message':'Dữ liệu JSON không hợp lệ.'})
+        except ChatError as error:self.send_json(error.status,{'error':error.code,'message':str(error)})
+        except (BrokenPipeError,ConnectionAbortedError,ConnectionResetError):pass
+        except Exception:self.send_json(500,{'error':'server_error','message':'Robot gặp lỗi khi xử lý yêu cầu.'})
