@@ -2,6 +2,8 @@
 
 Robot để bàn ảo mô phỏng mắt, lông mày, miệng và góc nghiêng đầu theo webcam. Giao diện đơn giản, chỉ có bật/tắt camera. Không có hoạt động tay hoặc hiệu ứng trang trí.
 
+Giao diện chỉ hiển thị robot, không có khung xem hình camera. Webcam vẫn xử lý khuôn mặt trên máy sau khi bạn bấm Bật camera và cấp quyền.
+
 ## Chạy ứng dụng
 
 Yêu cầu Python 3 và Chrome hoặc Edge. Không cần cài thư viện Python.

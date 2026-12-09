@@ -13,9 +13,8 @@ function cameraError(e){
 function stopCamera(message='Bật camera để robot làm theo khuôn mặt.'){
  run++;starting=false;active=false;cancelAnimationFrame(request);
  if(stream){for(const track of stream.getTracks())track.stop();stream=null;}
- video.pause();video.srcObject=null;video.hidden=true;
- $('#camera-placeholder').hidden=false;start.disabled=!model;start.hidden=false;stop.disabled=true;stop.hidden=true;
- $('.camera-panel').classList.remove('is-live');
+ video.pause();video.srcObject=null;
+ start.disabled=!model;start.hidden=false;stop.disabled=true;stop.hidden=true;
  filter.reset();lastTime=-1;lastInfer=0;lastUI=0;
  $('#expression-label').textContent='Chờ bạn';say(message);robot(false);
 }
@@ -33,7 +32,6 @@ function loop(now){
     lastUI=now;
     $('#expression-label').textContent=value.face?describeMotion(value.motion):'Đang tìm bạn…';
     say(value.face?'Đang theo dõi khuôn mặt. Thử thay đổi biểu cảm.':'Đưa khuôn mặt vào giữa khung hình, ở nơi đủ sáng.');
-    $('.camera-panel').classList.toggle('is-live',value.face);
    }
   }
  }catch(e){stopCamera('Nhận diện bị gián đoạn. Bạn có thể bật camera để thử lại.');console.error(e);return;}
@@ -48,9 +46,9 @@ start.addEventListener('click',async()=>{
   if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error('Hãy đóng trang này rồi chạy MO-ROBOT-CAMERA.bat để mở qua localhost.');
   acquired=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:30,max:30}}});
   if(ticket!==run){acquired.getTracks().forEach(t=>t.stop());return;}
-  stream=acquired;video.srcObject=stream;video.hidden=false;
+  stream=acquired;video.srcObject=stream;
   await video.play();if(ticket!==run)return;
-  starting=false;active=true;$('#camera-placeholder').hidden=true;stop.textContent='Tắt camera';filter.reset();lastTime=-1;
+  starting=false;active=true;stop.textContent='Tắt camera';filter.reset();lastTime=-1;
   for(const track of stream.getVideoTracks())track.addEventListener('ended',()=>{if(active)stopCamera('Camera đã ngắt kết nối. Kiểm tra webcam rồi bật lại.');});
   robot(true);request=requestAnimationFrame(loop);
  }catch(e){

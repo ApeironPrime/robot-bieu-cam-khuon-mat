@@ -7,6 +7,8 @@
 
 Robot đã về mẫu đầu bo tròn, màn hình mặt đơn giản và đế để bàn. Không có tay, giáp cơ khí, theo dõi tay hay hiệu ứng trang trí. Giao diện chỉ giữ bật/tắt camera.
 
+Không hiển thị hình ảnh khuôn mặt hoặc khung xem camera. Khi bật camera, video được xử lý trên máy để điều khiển biểu cảm; trên giao diện chỉ thấy robot.
+
 Biểu cảm mắt, lông mày và hình miệng hoạt động liên tục theo khuôn mặt. Hình miệng dùng điểm mốc từ video; đây không phải nhận dạng giọng nói và không dùng micro. Chuyển động đầu là ước lượng 2D. Mất khuôn mặt hơn 350 ms thì robot về trạng thái chờ.
 
 Ứng dụng chỉ nạp MediaPipe Face Landmarker; không nạp mô hình nhận diện tay. Các tệp mô hình nằm sẵn trên máy, không cần Internet. Không thu âm, lưu video hoặc gửi hình ảnh lên mạng. Máy chủ chỉ nghe trên 127.0.0.1.
