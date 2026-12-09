@@ -1,8 +1,10 @@
 import {neutralMotion} from './expression.mjs';
-const canvas=document.querySelector('#robot-face'),ctx=canvas.getContext('2d');
+function mountRobot(canvas,{assistant=false,cyan='#76d8f1'}={}){
+const ctx=canvas.getContext('2d');
+let assistantState={state:'idle',level:0,cue:null};
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let target=neutralMotion(),motion=neutralMotion(),tracking=false,width=500,height=360,last=0;
-const cyan='#76d8f1';
+
 function oval(x,y,rx,ry,color){ctx.beginPath();ctx.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),0,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();}
 function box(x,y,w,h,r,fill,edge){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(edge){ctx.strokeStyle=edge;ctx.lineWidth=2;ctx.stroke();}}
 function line(p,color=cyan,weight=5){ctx.beginPath();ctx.moveTo(p[0],p[1]);p.length===6?ctx.quadraticCurveTo(...p.slice(2)):ctx.lineTo(...p.slice(2));ctx.strokeStyle=color;ctx.lineWidth=weight;ctx.lineCap='round';ctx.stroke();}
@@ -24,7 +26,7 @@ function draw(now){
  const dt=last?Math.min(80,now-last):16;last=now;
  const alpha=1-Math.exp(-dt/32);for(const key in motion)motion[key]+=(target[key]-motion[key])*alpha;
  const m=motion,t=reduced?0:now/1000;
- ctx.clearRect(0,0,width,height);ctx.save();const scale=Math.min(width/360,height/330);ctx.translate(width/2,height/2+1);ctx.scale(scale,scale);
+ ctx.clearRect(0,0,width,height);ctx.save();const scale=Math.min(width/310,height/330);ctx.translate(width/2,height/2+1);ctx.scale(scale,scale);
  ctx.globalAlpha=.09;oval(0,134,107,8,'#233c4a');ctx.globalAlpha=1;
  box(-66,101,132,27,14,'#243b49','#526b79');box(-40,63,80,51,19,'#1a2a35','#526b79');box(-12,78,24,5,3,cyan);
  ctx.translate(m.yaw*12,m.pitch*10);ctx.rotate(m.roll);
@@ -32,7 +34,7 @@ function draw(now){
  box(-124,-48,17,39,8,'#243b49','#526b79');box(107,-48,17,39,8,'#243b49','#526b79');
  box(-110,-108,220,173,40,'#253c49','#526b79');box(-96,-94,192,144,30,'#0f1c25');
  for(const [side,x] of [['Left',-43],['Right',43]]){
-  const blink=tracking?m['eyeBlink'+side]:(!reduced&&t%5.2>5.04?1:0);
+  const blink=tracking&&!assistant?m['eyeBlink'+side]:(!reduced&&t%5.2>5.04?1:0);
   const lookX=(m['eyeLookOut'+side]-m['eyeLookIn'+side])*(side==='Left'?-1:1)*6;
   const lookY=(m['eyeLookDown'+side]-m['eyeLookUp'+side])*5;
   const measured=m.eyeGeometry>.5?Math.min(1.4,m['eyeAspect'+side]/.27):1;
@@ -45,6 +47,11 @@ function draw(now){
  }
  mouth(m);ctx.restore();requestAnimationFrame(draw);
 }
-window.addEventListener('robot:face',e=>{tracking=e.detail.active&&e.detail.tracking;target=tracking?e.detail.motion:neutralMotion();canvas.setAttribute('aria-label',tracking?'Robot biểu thị: '+e.detail.label:'Robot đang chờ camera');document.querySelector('.robot-stage').classList.toggle('is-tracking',tracking);});
+if(!assistant)window.addEventListener('robot:face',e=>{tracking=e.detail.active&&e.detail.tracking;target=tracking?e.detail.motion:neutralMotion();canvas.setAttribute('aria-label',tracking?'Robot bên trái biểu thị: '+e.detail.label:'Robot bên trái đang chờ camera');canvas.closest('.robot-stage').classList.toggle('is-tracking',tracking);});
+else window.addEventListener('robot:companion',e=>{assistantState={...assistantState,...e.detail};target=neutralMotion();target.mouthSmileLeft=target.mouthSmileRight=.2;target.jawOpen=assistantState.state==='speaking'?Math.max(.03,assistantState.level):0;target.roll=assistantState.state==='listening'?-.04:0;if(assistantState.cue==='sadLike')target.browInnerUp=.22;tracking=assistantState.state!=='idle';canvas.setAttribute('aria-label','Robot bên phải: '+assistantState.state);});
 new ResizeObserver(()=>{const rect=canvas.getBoundingClientRect();width=rect.width;height=rect.height;const ratio=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);}).observe(canvas);
 requestAnimationFrame(draw);
+
+}
+mountRobot(document.querySelector("#robot-face"));
+mountRobot(document.querySelector("#companion-face"),{assistant:true,cyan:"#f0bf74"});

@@ -4,13 +4,13 @@ import json
 from urllib.parse import unquote,urlsplit
 from gemini_backend import ChatError
 
-STATIC_FILES={'robot-camera.html','robot-face.mjs','camera.mjs','expression.mjs','conversation.mjs','companion.mjs','vendor/vision_bundle.mjs','vendor/face_landmarker.task','vendor/wasm/vision_wasm_internal.js','vendor/wasm/vision_wasm_internal.wasm','vendor/wasm/vision_wasm_nosimd_internal.js','vendor/wasm/vision_wasm_nosimd_internal.wasm'}
+STATIC_FILES={'robot-camera.html','robot-face.mjs','camera.mjs','expression.mjs','conversation.mjs','companion.mjs','audio-utils.mjs','vendor/vision_bundle.mjs','vendor/face_landmarker.task','vendor/wasm/vision_wasm_internal.js','vendor/wasm/vision_wasm_internal.wasm','vendor/wasm/vision_wasm_nosimd_internal.js','vendor/wasm/vision_wasm_nosimd_internal.wasm'}
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     extensions_map={**http.server.SimpleHTTPRequestHandler.extensions_map,'.mjs':'text/javascript','.wasm':'application/wasm'}
     def log_message(self,*_args):pass
     def end_headers(self):
-        self.send_header('Permissions-Policy','camera=(self), microphone=()')
+        self.send_header('Permissions-Policy','camera=(self), microphone=(self)')
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('Cache-Control','no-store' if self.path.startswith('/api/') else 'no-cache')
         super().end_headers()
@@ -25,7 +25,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return path.lstrip('/') in STATIC_FILES and path.startswith('/') and '\\' not in path
     def do_GET(self):
         if not self.valid_host():self.send_error(403);return
-        if urlsplit(self.path).path=='/api/status':self.send_json(200,{'provider':'gemini','configured':bool(self.server.chat.key),'model':self.server.chat.model,'language':'ja'});return
+        if urlsplit(self.path).path=='/api/status':self.send_json(200,{'provider':'gemini','configured':bool(self.server.chat.key),'model':self.server.chat.model,'language':'ja','voice':True});return
         if not self.static_allowed():self.send_error(404);return
         super().do_GET()
     def do_HEAD(self):
@@ -36,13 +36,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if not self.valid_host():self.send_error(403);return
         origin=self.headers.get('Origin');expected='http://'+self.headers.get('Host','')
         if (origin and origin!=expected) or self.headers.get('X-Robot-Client')!='1' or self.headers.get('Sec-Fetch-Site')=='cross-site':self.send_error(403);return
-        if urlsplit(self.path).path!='/api/chat':self.send_error(404);return
+        path=urlsplit(self.path).path
+        if path not in ('/api/chat','/api/voice','/api/speech'):self.send_error(404);return
         if self.headers.get('Content-Type','').split(';')[0]!='application/json':self.send_error(415);return
         try:
             length=int(self.headers.get('Content-Length','0'))
-            if length<1 or length>16384:self.send_error(413);return
+            if length<1 or length>(700000 if path=='/api/voice' else 16384):self.send_error(413);return
             payload=json.loads(self.rfile.read(length))
-            self.send_json(200,self.server.chat.reply(payload))
+            if path=='/api/speech':
+                audio=self.server.chat.speak(payload);self.send_response(200);self.send_header('Content-Type','audio/wav');self.send_header('Content-Length',str(len(audio)));self.end_headers();self.wfile.write(audio)
+            else:self.send_json(200,self.server.chat.reply_voice(payload) if path=='/api/voice' else self.server.chat.reply(payload))
         except (ValueError,UnicodeDecodeError):self.send_json(400,{'error':'invalid_json','message':'Dữ liệu JSON không hợp lệ.'})
         except ChatError as error:self.send_json(error.status,{'error':error.code,'message':str(error)})
         except (BrokenPipeError,ConnectionAbortedError,ConnectionResetError):pass

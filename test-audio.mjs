@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {encodeWav,VoiceSegmenter,rms} from './audio-utils.mjs';
+const samples=new Float32Array(48000).fill(.2),wav=encodeWav([samples],48000),v=new DataView(wav);
+assert.equal(wav.byteLength,32044);assert.equal(v.getUint32(24,true),16000);assert.equal(v.getUint16(22,true),1);assert.equal(v.getUint16(34,true),16);assert.equal(v.getUint32(40,true),32000);assert(Math.abs(v.getInt16(44,true)-6553)<2);
+assert.equal(encodeWav([new Float32Array(16000*20)],16000).byteLength,480044,'Clips audio to 15 seconds');
+assert.equal(rms(new Float32Array([.5,-.5])),.5);
+const output=[];let starts=0;
+const vad=new VoiceSegmenter({sampleRate:16000,onSegment:data=>output.push(data),onStart:()=>starts++});
+const quiet=new Float32Array(1600).fill(.001),speech=new Float32Array(1600).fill(.15);
+for(let i=0;i<10;i++)vad.process(speech,i*100);assert.equal(starts,0,'Disabled input never records');
+vad.setEnabled(true);for(let i=0;i<10;i++)vad.process(quiet,i*100);assert.equal(output.length,0);
+for(let i=10;i<16;i++)vad.process(speech,i*100);assert.equal(starts,1);
+for(let i=16;i<29;i++)vad.process(quiet,i*100);assert.equal(output.length,1);assert.equal(vad.enabled,false,'Pauses while reply audio is being processed');
+for(let i=30;i<50;i++)vad.process(speech,i*100);assert.equal(output.length,1,'Cannot record the assistant while disabled');
+vad.setEnabled(true);for(let i=0;i<160;i++)vad.process(speech,10000+i*100);assert.equal(output.length,2,'Long speech is bounded');
+console.log('PASS 16 kHz mono WAV, downsampling, duration cap, automatic speech/silence detection and echo/disabled gating.');

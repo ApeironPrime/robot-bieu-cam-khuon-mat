@@ -1,16 +1,12 @@
-# Robot biểu cảm khuôn mặt
+# Hai robot — hội thoại tiếng Nhật bằng giọng nói
 
-Robot để bàn ảo mô phỏng mắt, lông mày, miệng và góc nghiêng đầu theo webcam. Giao diện đơn giản, chỉ có bật/tắt camera. Không có hoạt động tay hoặc hiệu ứng trang trí.
+- **Robot bên trái là bạn:** biểu diễn nét mặt lấy từ webcam; không hiện hình ảnh camera.
+- **Robot bên phải là người bạn:** nếu biểu cảm có vẻ buồn/cười/căng thẳng/bất ngờ giữ ổn định, hỏi thăm bằng giọng Nhật qua Gemini. Miệng robot chuyển động theo âm thanh đang phát.
+- **Bạn trả lời bằng micro**, bằng tiếng Việt hoặc tiếng Nhật. Tự nhận lúc bắt đầu/ngừng nói, không có ô gõ chat. Gemini hiểu lời nói và robot bên phải nói tiếp bằng tiếng Nhật.
 
-Giao diện chỉ hiển thị robot, không có khung xem hình camera. Webcam vẫn xử lý khuôn mặt trên máy sau khi bạn bấm Bật camera và cấp quyền.
+## Chạy
 
-Robot cũng hỏi thăm khi một nét mặt giữ ổn định: có vẻ buồn khoảng 4 giây, cười 2,5 giây, căng thẳng 4 giây, bất ngờ 1,8 giây hoặc nhắm cả hai mắt 3 giây. Đây là quy tắc ước lượng từ chuyển động, không đo được tâm trạng thật. Robot dùng cách hỏi dè dặt, chờ bạn trả lời, có khoảng nghỉ giữa các câu hỏi và không hỏi lặp khi bạn giữ nguyên nét mặt. Bạn có thể nhắn lại, chọn “Mình ổn” để sửa suy đoán hoặc “Để sau nhé” để tạm ngưng hỏi trong 5 phút.
-
-Hội thoại dùng **Gemini 3.1 Flash-Lite** và luôn trả lời bằng tiếng Nhật tự nhiên. Máy chủ chỉ gửi mô tả biểu cảm và tối đa ba lượt hội thoại gần nhất tới Google; ảnh/video không rời khỏi máy. Lịch sử chỉ tồn tại trong bộ nhớ của trang, không ghi vào đĩa. Các nút xác nhận/để sau và phản hồi khi API lỗi dùng câu mẫu tiếng Nhật, được ghi rõ trên giao diện. Không dùng micro, chưa có phát giọng nói.
-
-## Chạy ứng dụng
-
-Yêu cầu Python 3 và Chrome hoặc Edge. Không cần cài thư viện Python.
+Cần Python 3 và trình duyệt có camera/micro, khuyến nghị Chrome hoặc Edge. Không cần cài gói Python.
 
 ```sh
 git clone https://github.com/ApeironPrime/robot-bieu-cam-khuon-mat.git
@@ -18,37 +14,46 @@ cd robot-bieu-cam-khuon-mat
 python chay_robot.py
 ```
 
-Trên Windows có thể nhấp đúp `MO-ROBOT-CAMERA.bat`. Trình duyệt tự mở địa chỉ localhost; bấm **Bật camera** và cấp quyền. Thử cười, nháy mắt, nhướng mày, mím môi hoặc nói A–O–E để xem hình miệng. Giữ cửa sổ máy chủ mở khi dùng; Ctrl+C để dừng.
+Trên Windows có thể nhấp đúp `MO-ROBOT-CAMERA.bat`. Sao chép `.env.example` thành `.env`, điền khóa Gemini của bạn rồi khởi động máy chủ. Khóa thật không có trong kho mã.
 
-Không mở tệp HTML trực tiếp bằng `file://`: mô hình cần được nạp qua máy chủ localhost. Nhận diện khuôn mặt chạy trên máy bằng các mô hình trong `vendor/`. Hội thoại Gemini cần Internet và sử dụng hạn mức API của bạn.
+Bấm **Bắt đầu trò chuyện**, cho phép **camera và micro**. Nhìn vào camera; thử giữ biểu cảm vài giây hoặc nói một câu. Khi robot bên phải nói xong, bạn nói đáp lại và ngừng khoảng một giây để kết thúc lượt. Có thể nói tiếng Việt; robot trả lời tiếng Nhật. Bấm **Dừng trò chuyện** để đóng cả camera và micro. Rời trang cũng tự dừng.
 
-## Chức năng
+Giao diện giữ cả hai robot cạnh nhau; chữ dưới robot là phụ đề tự nhận, không phải ô chat. Lỗi mạng/hạn mức hiện rõ và có nút nói/nghe lại; không âm thầm chuyển sang bắt bạn gõ.
 
-- Mắt và lông mày trái/phải hoạt động độc lập.
-- Hình miệng theo điểm mốc môi; không nhận dạng lời nói và không dùng micro.
-- Theo chuyển động đầu ở mức ước lượng 2D, làm mượt chuyển động và trở về trạng thái chờ khi mất khuôn mặt.
-- Hình ảnh xử lý trong trình duyệt; không lưu video hoặc gửi khuôn mặt lên máy chủ bên ngoài.
+## Âm thanh và biểu cảm
 
-Đây là nguyên mẫu hoạt hình, không xác định cảm xúc thật và chưa có số liệu đánh giá độ chính xác trên một tập người dùng. Ánh sáng và góc camera ảnh hưởng đến kết quả.
+Nhận diện mặt chạy trên máy bằng MediaPipe Face Landmarker 0.10.21. Tín hiệu biểu cảm chỉ là ước lượng; robot không biết chắc tâm trạng thật. Cần giữ ổn định khoảng 4 giây cho nét mặt có vẻ buồn/căng thẳng, 2,5 giây cho cười và 1,8 giây cho bất ngờ. Có khoảng nghỉ và chống hỏi lặp.
 
-## Mã nguồn
+Micro dùng Web Audio với khử vọng/giảm nhiễu. Bộ phát hiện tiếng nói tạo đoạn WAV mono 16 kHz, tối đa 15 giây mỗi lượt; ngừng khoảng 1,1 giây thì gửi đoạn giọng nói tới Gemini để nhận nội dung và tạo phản hồi. Khi robot đang nói hoặc đang xử lý, ứng dụng không thu đoạn phản hồi mới để tránh tự nghe lại. Hội thoại theo lượt, chưa hỗ trợ ngắt lời robot giữa lúc nó nói.
 
-- `robot-camera.html`: giao diện.
-- `camera.mjs`: camera, vòng lặp nhận diện và quản lý quyền truy cập.
-- `robot-face.mjs`: hình vẽ và chuyển động robot.
-- `expression.mjs`: đặc trưng, hình học môi/mí mắt và lọc chuyển động.
-- `companion.mjs`: tín hiệu biểu cảm, câu hỏi thăm và bộ giới hạn tần suất.
-- `conversation.mjs`: lời thoại, trả lời bằng chữ và các lựa chọn phản hồi.
-- `chay_robot.py`: máy chủ cục bộ chỉ nghe trên `127.0.0.1`.
-- `gemini_backend.py`: gọi Gemini bằng khóa trên máy chủ, giới hạn độ dài và tần suất.
-- `server_http.py`: API cục bộ và danh sách tệp tĩnh được phép phục vụ; chặn `.env`, `.git`, mã Python và truy cập API chéo nguồn.
+Mặc định dùng `gemini-3.1-flash-lite` cho hiểu lời/nội dung và `gemini-3.8-flash-lite-tts` với giọng `Kore` cho tiếng Nhật. Có thể đổi bằng `GEMINI_MODEL`, `GEMINI_TTS_MODEL`, `GEMINI_VOICE` trong `.env`. Khởi động lại sau khi đổi.
 
-Thư viện: MediaPipe Tasks Vision **0.10.21**, Face Landmarker. Giấy phép bên thứ ba và đường dẫn nguồn tải xem `vendor/LICENSE.txt`, `vendor/MEDIAPIPE-README.md`, `vendor/SOURCES.json`. Kho này không tự áp giấy phép mã nguồn mở cho phần mã ứng dụng.
+## Dữ liệu và khóa API
 
-## Cấu hình Gemini
+Ảnh/video camera **không gửi ra ngoài**. Đoạn giọng nói, mô tả biểu cảm và tối đa ba lượt ngữ cảnh gần nhất được gửi tới Google Gemini. Hội thoại và các đoạn âm thanh chỉ giữ tạm trong bộ nhớ, không ghi âm thành tệp hoặc lưu lâu dài trên máy. Gemini cần Internet và sử dụng hạn mức API của bạn.
 
-Khóa thật chỉ đặt trong biến môi trường `GEMINI_API_KEY` hoặc tệp `.env` cạnh `chay_robot.py`. Sao chép `.env.example` thành `.env` rồi nhập khóa của bạn; tuyệt đối không đặt khóa vào HTML/JavaScript. Mô hình mặc định là `gemini-3.1-flash-lite`, có thể đổi bằng `GEMINI_MODEL`. Khởi động lại máy chủ khi đổi cấu hình. `.env` bị Git bỏ qua và không thể tải qua máy chủ HTTP.
+Khóa chỉ có trong `.env` hoặc biến môi trường trên máy chủ; không nằm trong HTML/JavaScript/Git. Máy chủ chỉ nghe `127.0.0.1`, chặn truy cập `.env`, `.git`, mã Python và API chéo nguồn. Giới hạn 20 yêu cầu/phút, một yêu cầu đang chạy; âm thanh mỗi lượt tối đa 15 giây. Tạo giọng nói lặp cùng nội dung dùng bộ nhớ đệm tạm.
 
-Ứng dụng gửi yêu cầu qua `POST /api/chat`; khóa được chuyển tới Gemini bằng header `x-goog-api-key`, không xuất hiện trong URL, lời nhắc hoặc phản hồi trình duyệt. Không có khóa vẫn dùng được nhận diện khuôn mặt và câu hỏi mẫu tiếng Nhật. Máy chủ giới hạn 20 yêu cầu mỗi phút, một yêu cầu đang xử lý; mỗi lần sinh tối đa 320 token. Lỗi quyền truy cập, hạn mức hoặc mạng được hiển thị và chuyển sang câu mẫu, không tự gọi lại liên tục.
+## Kiểm tra
 
-Kiểm tra không tốn lượt Gemini: `python -m unittest test_gemini -v` và `node test-companion.mjs`. Tài liệu API: https://ai.google.dev/gemini-api/docs/text-generation
+```sh
+node test-audio.mjs
+node test-voice-conversation.mjs
+node test-robot-pair.mjs
+node test-companion.mjs
+python -m unittest test_gemini -v
+```
+
+Các kiểm tra này dùng dữ liệu mô phỏng, không gửi yêu cầu tới Gemini hoặc mở camera/micro. Luồng TTS → WAV → nhận giọng → trả lời Nhật cũng đã được kiểm tra với API thật bằng câu nói mẫu; micro thật vẫn cần bạn cấp quyền trong trình duyệt.
+
+## Các tệp chính
+
+- `robot-camera.html`, `robot-face.mjs`: bố cục hai robot và hai bộ biểu cảm độc lập.
+- `camera.mjs`, `expression.mjs`: camera/micro, điểm mốc và biểu cảm của robot bên trái.
+- `conversation.mjs`: điều phối xem biểu cảm → hỏi bằng tiếng → nghe → trả lời, quản lý lượt nói và hủy khi dừng.
+- `audio-utils.mjs`: phát hiện tiếng nói, chia lượt và mã hóa WAV.
+- `companion.mjs`: hỏi thăm theo biểu cảm và hạn chế lặp.
+- `gemini_backend.py`: hiểu âm thanh, tạo lời đáp và giọng Nhật; khóa nằm phía máy chủ.
+- `server_http.py`, `chay_robot.py`: API và máy chủ cục bộ.
+
+Thư viện bên thứ ba: xem `vendor/LICENSE.txt`, `vendor/MEDIAPIPE-README.md` và `vendor/SOURCES.json`.
