@@ -1,0 +1,15 @@
+{
+  "package": "@mediapipe/tasks-vision",
+  "version": "0.10.21",
+  "license": "Apache-2.0",
+  "assets": {
+    "vision_bundle.mjs": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs",
+    "wasm/vision_wasm_internal.js": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm/vision_wasm_internal.js",
+    "wasm/vision_wasm_internal.wasm": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm/vision_wasm_internal.wasm",
+    "wasm/vision_wasm_nosimd_internal.js": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm/vision_wasm_nosimd_internal.js",
+    "wasm/vision_wasm_nosimd_internal.wasm": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm/vision_wasm_nosimd_internal.wasm",
+    "face_landmarker.task": "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+    "MEDIAPIPE-README.md": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/README.md",
+    "LICENSE.txt": "https://raw.githubusercontent.com/google-ai-edge/mediapipe/master/LICENSE"
+  }
+}

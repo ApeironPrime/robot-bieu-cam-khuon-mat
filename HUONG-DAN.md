@@ -1,0 +1,14 @@
+# Robot biểu cảm khuôn mặt
+
+1. Chạy `MO-ROBOT-CAMERA.bat` để mở trang trong trình duyệt.
+2. Chờ nút Bật camera sáng, bấm nút và chọn Cho phép.
+3. Nhìn vào camera, thử cười, nháy mắt, nhướng mày, mím môi hoặc nói A–O–E.
+4. Bấm Tắt camera khi xong. Đóng cửa sổ máy chủ hoặc nhấn Ctrl+C để dừng máy chủ.
+
+Robot đã về mẫu đầu bo tròn, màn hình mặt đơn giản và đế để bàn. Không có tay, giáp cơ khí, theo dõi tay hay hiệu ứng trang trí. Giao diện chỉ giữ bật/tắt camera.
+
+Biểu cảm mắt, lông mày và hình miệng hoạt động liên tục theo khuôn mặt. Hình miệng dùng điểm mốc từ video; đây không phải nhận dạng giọng nói và không dùng micro. Chuyển động đầu là ước lượng 2D. Mất khuôn mặt hơn 350 ms thì robot về trạng thái chờ.
+
+Ứng dụng chỉ nạp MediaPipe Face Landmarker; không nạp mô hình nhận diện tay. Các tệp mô hình nằm sẵn trên máy, không cần Internet. Không thu âm, lưu video hoặc gửi hình ảnh lên mạng. Máy chủ chỉ nghe trên 127.0.0.1.
+
+Các tệp chính: robot-camera.html (giao diện), camera.mjs (webcam và nhận diện mặt), robot-face.mjs (robot đơn giản), expression.mjs (đặc trưng và lọc chuyển động), chay_robot.py (máy chủ cục bộ).
