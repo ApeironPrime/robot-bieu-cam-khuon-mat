@@ -1,8 +1,12 @@
 import {extractMotion,FaceMotionFilter,describeMotion} from './expression.mjs';
+import {LocalExpressionModel} from './emotion.mjs';
+import {expressionCue} from './companion.mjs';
 const $=s=>document.querySelector(s);
 const video=$('#webcam');
 const start=$('#camera-start'),stop=$('#camera-stop'),status=$('#camera-status');
 const filter=new FaceMotionFilter();
+const emotionModel=new LocalExpressionModel();let emotionReady=false;
+const emotionLabels={sadLike:'Có vẻ buồn',smiling:'Đang cười',tenseLike:'Có vẻ căng thẳng',surprised:'Có vẻ bất ngờ',eyesClosed:'Đang nhắm mắt'};
 let model=null,stream=null,active=false,starting=false,request=0,lastTime=-1,lastInfer=0,lastUI=0,run=0;
 function robot(on,value=null){const tracking=!!value?.face;window.dispatchEvent(new CustomEvent('robot:face',{detail:{active:on,tracking,motion:value?.motion,label:tracking?describeMotion(value.motion):''}}));}
 function say(message){status.textContent=message;}
@@ -15,7 +19,7 @@ function stopCamera(message='Bắt đầu để hai robot nhận biểu cảm v�
  if(stream){for(const track of stream.getTracks())track.stop();stream=null;}
  video.pause();video.srcObject=null;
  start.disabled=!model;start.hidden=false;stop.disabled=true;stop.hidden=true;
- filter.reset();lastTime=-1;lastInfer=0;lastUI=0;
+ filter.reset();emotionModel.reset();lastTime=-1;lastInfer=0;lastUI=0;
  $('#expression-label').textContent='Chờ bạn';say(message);robot(false);window.dispatchEvent(new CustomEvent('robot:session',{detail:{active:false}}));
  window.dispatchEvent(new CustomEvent('robot:observation',{detail:{motion:null,now:performance.now()}}));
 }
@@ -28,12 +32,16 @@ function loop(now){
    const points=result.faceLandmarks?.[0];
    const raw=points&&result.faceBlendshapes?.[0]?.categories?extractMotion(result.faceBlendshapes[0].categories,points,video.videoHeight/video.videoWidth):null;
    const value=filter.update(raw,now);
+   if(points&&emotionReady)emotionModel.sample(video,points,now).catch(error=>{emotionReady=false;emotionModel.reset();console.error('Local expression model unavailable',error);});
+   if(!points)emotionModel.reset();
+   const emotion=raw?emotionModel.current(now):null;
    robot(true,value);
-   window.dispatchEvent(new CustomEvent('robot:observation',{detail:{motion:raw?value.motion:null,now}}));
+   window.dispatchEvent(new CustomEvent('robot:observation',{detail:{motion:raw?value.motion:null,emotion,now}}));
    if(now-lastUI>240){
     lastUI=now;
-    $('#expression-label').textContent=value.face?describeMotion(value.motion):'Đang tìm bạn…';
-    say(value.face?'Đang theo dõi khuôn mặt. Thử thay đổi biểu cảm.':'Đưa khuôn mặt vào giữa khung hình, ở nơi đủ sáng.');
+    const cue=raw?expressionCue(value.motion,emotion):null;
+    $('#expression-label').textContent=value.face?(emotionLabels[cue]||describeMotion(value.motion)):'Đang tìm bạn…';
+    say(value.face?(emotionReady?'Đang theo dõi nét mặt · bộ phân loại biểu cảm trên máy.':'Đang theo dõi chuyển động mặt · bộ phân loại bổ sung chưa sẵn sàng.'):'Đưa khuôn mặt vào giữa khung hình, ở nơi đủ sáng.');
    }
   }
  }catch(e){stopCamera('Nhận diện bị gián đoạn. Bạn có thể bật camera để thử lại.');console.error(e);return;}
@@ -66,6 +74,8 @@ async function init(){
   const {FaceLandmarker,FilesetResolver}=await import('./vendor/vision_bundle.mjs');
   const vision=await FilesetResolver.forVisionTasks('./vendor/wasm');
   model=await FaceLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'./vendor/face_landmarker.task',delegate:'CPU'},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,minFaceDetectionConfidence:.5,minTrackingConfidence:.5,minFacePresenceConfidence:.5});
+  say('Đang tải bộ phân loại biểu cảm trên máy…');
+  try{await emotionModel.init();emotionReady=true;}catch(error){console.error('FER+ unavailable; using movement cues',error);}
   start.disabled=false;start.textContent='Bắt đầu trò chuyện';say('Bấm Bắt đầu trò chuyện, cho phép camera và micro.');
 
  }catch(e){say('Không tải được bộ nhận diện. Hãy chạy MO-ROBOT-CAMERA.bat và giữ nguyên thư mục vendor.');console.error(e);$('#model-retry').hidden=false;}

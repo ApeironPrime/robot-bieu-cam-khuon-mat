@@ -13,4 +13,8 @@ for(let i=10;i<16;i++)vad.process(speech,i*100);assert.equal(starts,1);
 for(let i=16;i<29;i++)vad.process(quiet,i*100);assert.equal(output.length,1);assert.equal(vad.enabled,false,'Pauses while reply audio is being processed');
 for(let i=30;i<50;i++)vad.process(speech,i*100);assert.equal(output.length,1,'Cannot record the assistant while disabled');
 vad.setEnabled(true);for(let i=0;i<160;i++)vad.process(speech,10000+i*100);assert.equal(output.length,2,'Long speech is bounded');
+vad.setEnabled(true);
+for(let i=0;i<6;i++)vad.process(new Float32Array(1600).fill(.011),30000+i*100);
+for(let i=6;i<20;i++)vad.process(quiet,30000+i*100);
+assert.equal(output.length,3,'A quiet voice below the old threshold still starts a new turn');
 console.log('PASS 16 kHz mono WAV, downsampling, duration cap, automatic speech/silence detection and echo/disabled gating.');

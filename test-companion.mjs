@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {Companion,expressionCue,CHECK_INS} from './companion.mjs';
+import {Companion,ConversationPacer,expressionCue,CHECK_INS} from './companion.mjs';
 import {neutralMotion} from './expression.mjs';
 const motion=patch=>({...neutralMotion(),...patch});
 const sad=motion({mouthFrownLeft:.65,mouthFrownRight:.65,browInnerUp:.5});
@@ -22,3 +22,11 @@ const empty=new Companion();feed(empty,sad,0,4000);assert.equal(empty.reply('   
 console.log('PASS five expression check-ins, stable holds, uncertainty, speech/wink rejection, camera gaps, pending replies, correction, no-repeat latch, cooldown and defer.');
 
 const japanese=new Companion();assert.match(japanese.reply('あとで',1000),/そっとして/);assert.equal(japanese.lastReplyIntent,'defer');assert.match(japanese.reply('大丈夫です',2000),/表情だけ/);assert.equal(japanese.lastReplyIntent,'correction');
+
+assert.equal(expressionCue(motion({mouthFrownLeft:.23,mouthFrownRight:.24,browInnerUp:.16})), 'sadLike');
+assert.equal(expressionCue(neutralMotion()),null);
+assert.equal(expressionCue(neutralMotion(),{neutral:.1,sadness:.85,happiness:.05}),'sadLike');
+assert.equal(expressionCue(neutralMotion(),{neutral:.45,sadness:.5,happiness:.05}),null);
+const noisy=new Companion();feed(noisy,sad,0,2000);feed(noisy,neutralMotion(),2100,2400);assert.equal(feed(noisy,sad,2500,3900),null);assert(noisy.observe(sad,4000),'A short fluctuation must not erase a sustained cue');
+const pacer=new ConversationPacer();pacer.listening(0);assert(!pacer.poll(17999));assert(pacer.poll(18000));pacer.listening(19000);assert(!pacer.poll(48999));assert(pacer.poll(49000));pacer.listening(50000);assert(!pacer.poll(100000));pacer.answered('defer',100000);pacer.listening(100001);assert(!pacer.poll(200000));assert(pacer.poll(400001));pacer.answered('share',400010);pacer.listening(400020);pacer.speaking();assert(!pacer.poll(900000));
+console.log('PASS subtle sadness, FER+ confidence/margin gate, neutral rejection, brief fluctuations, silence pacing and defer.');

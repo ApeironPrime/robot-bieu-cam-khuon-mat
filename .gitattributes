@@ -2,3 +2,5 @@
 *.bat text eol=crlf
 *.wasm binary
 *.task binary
+*.onnx binary
+vendor/emotion/*.mjs -whitespace

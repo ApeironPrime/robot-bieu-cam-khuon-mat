@@ -20,7 +20,7 @@ export class VoiceSegmenter{
  setEnabled(value){this.enabled=value;this.reset();}
  process(input,now){
   if(!this.enabled)return;
-  const volume=rms(input),threshold=Math.max(.014,this.noise*2.8);
+  const volume=rms(input),threshold=Math.max(.008,this.noise*2.5);
   if(!this.recording&&volume<threshold)this.noise=Math.max(.002,Math.min(.025,this.noise*.97+volume*.03));
   if(!this.recording){
    const chunk=input.slice();this.pre.push(chunk);this.preLength+=chunk.length;

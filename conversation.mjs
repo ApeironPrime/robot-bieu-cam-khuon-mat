@@ -1,7 +1,8 @@
-import {Companion} from './companion.mjs';
+import {Companion,ConversationPacer} from './companion.mjs';
 import {VoiceSegmenter,asBase64,rms} from './audio-utils.mjs';
 const $=selector=>document.querySelector(selector);
 let companion=new Companion();
+let pacer=new ConversationPacer(),silenceTimer=null,lastFaceAt=-Infinity;
 const history=[];
 const cueText={sadLike:'悲しそうに見える表情（推定）',smiling:'笑顔（推定）',tenseLike:'緊張していそうな表情（推定）',surprised:'驚いたような表情（推定）',eyesClosed:'両目を数秒閉じている'};
 let context=null,mic=null,processor=null,muter=null,segmenter=null,playback=null,playbackDone=null,animation=0,request=null;
@@ -27,7 +28,7 @@ async function post(path,payload,audio=false){
  return audio?response.arrayBuffer():response.json();
 }
 function ready(){
- if(!active)return;busy=false;paused=false;ignoreUntil=performance.now()+350;segmenter?.setEnabled(true);$('#voice-retry').hidden=true;$('#user-state').textContent='Bạn có thể nói hoặc thay đổi nét mặt';state('listening','Đang nghe. Bạn có thể trả lời bằng tiếng Việt hoặc tiếng Nhật.');
+ if(!active)return;busy=false;paused=false;ignoreUntil=performance.now()+350;segmenter?.setEnabled(true);pacer.listening(performance.now());$('#voice-retry').hidden=true;$('#user-state').textContent='Bạn có thể nói hoặc thay đổi nét mặt';state('listening','Đang nghe. Bạn có thể trả lời bằng tiếng Việt hoặc tiếng Nhật.');
 }
 function fail(error,mode='listen'){
  if(!active)return;busy=false;paused=true;segmenter?.setEnabled(false);retryMode=mode;
@@ -46,13 +47,14 @@ async function speak(text,ticket){
  await new Promise((resolve,reject)=>{playbackDone=resolve;source.onended=()=>{cancelAnimationFrame(animation);source.disconnect();analyser.disconnect();if(playback===source){playback=null;playbackDone=null;}resolve();};try{source.start();tick();}catch(error){reject(error);}});
 }
 async function ask(prompt){
- if(!active||busy)return;const ticket=generation;busy=true;segmenter?.setEnabled(false);lastCue=prompt.cue;
- state('thinking','Robot nhận thấy nét mặt thay đổi và đang hỏi thăm…');
+ if(!active||busy)return;const ticket=generation;busy=true;segmenter?.setEnabled(false);lastCue=prompt.cue||lastCue;
+ const kind=prompt.kind||'checkin';
+ state('thinking',kind==='greeting'?'Robot đang chuẩn bị lời chào…':kind==='followup'?'Robot đang gợi tiếp câu chuyện…':'Robot nhận thấy nét mặt thay đổi và đang hỏi thăm…');
  try{
-  const data=await post('/api/chat',{kind:'checkin',cue:prompt.cue,history:[...history]});if(!active||ticket!==generation)return;
-  $('#robot-message').textContent=data.text;remember(cueText[prompt.cue],data.text);
+  const data=await post('/api/chat',{kind,...(prompt.cue?{cue:prompt.cue}:{}),history:[...history]});if(!active||ticket!==generation)return;
+  $('#robot-message').textContent=data.text;remember(kind==='greeting'?'会話を始める':kind==='followup'?'しばらく返答がない。返事を強要せず、直前の話題に沿って一度だけ話しかける。':cueText[prompt.cue],data.text);
   try{await speak(data.text,ticket);}catch(error){if(ticket===generation)fail(error,'speech');return;}
-  if(ticket===generation)ready();
+  if(ticket===generation){companion.complete();ready();}
  }catch(error){if(ticket===generation)fail(error);}
 }
 async function replyVoice(wav){
@@ -60,12 +62,13 @@ async function replyVoice(wav){
  try{
   const data=await post('/api/voice',{audio:asBase64(wav),history:[...history]});if(!active||ticket!==generation)return;
   if(!data.transcript||!data.text){emptyTurns++;if(emptyTurns>=2){fail(new Error('Chưa nghe rõ giọng nói. Bạn bấm Nói lại rồi nói gần micro hơn.'));return;}ready();return;}
-  emptyTurns=0;$('#your-message').textContent=data.transcript;companion.reply(data.transcript,performance.now());$('#robot-message').textContent=data.text;remember(data.transcript,data.text);
+  emptyTurns=0;$('#your-message').textContent=data.transcript;companion.reply(data.transcript,performance.now());pacer.answered(companion.lastReplyIntent,performance.now());$('#robot-message').textContent=data.text;remember(data.transcript,data.text);
   try{await speak(data.text,ticket);}catch(error){if(ticket===generation)fail(error,'speech');return;}
   if(ticket===generation)ready();
  }catch(error){if(ticket===generation)fail(error);}
 }
 function stop(){
+ clearInterval(silenceTimer);silenceTimer=null;lastFaceAt=-Infinity;
  active=false;busy=false;paused=false;generation++;request?.abort();request=null;cancelAnimationFrame(animation);segmenter?.setEnabled(false);
  try{playback?.stop();}catch{}playbackDone?.();playbackDone=null;playback=null;
  if(processor)processor.onaudioprocess=null;for(const node of [mic,processor,muter])try{node?.disconnect();}catch{}
@@ -73,18 +76,29 @@ function stop(){
  $('#voice-retry').hidden=true;$('#user-state').textContent='Biểu cảm của bạn';state('idle','Bấm Bắt đầu trò chuyện để cho phép camera và micro.');
 }
 async function begin(stream){
- const ticket=++generation;active=true;busy=false;paused=false;emptyTurns=0;lastCue=null;history.length=0;companion=new Companion();
+ const ticket=++generation;active=true;busy=false;paused=false;emptyTurns=0;lastCue=null;history.length=0;companion=new Companion();pacer=new ConversationPacer();
  await unlock();if(!active||ticket!==generation)return;
  if(!stream.getAudioTracks().length)throw new Error('Chưa có tín hiệu micro. Hãy cho phép micro rồi thử lại.');
  mic=context.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));processor=context.createScriptProcessor(4096,1,1);muter=context.createGain();muter.gain.value=0;
- segmenter=new VoiceSegmenter({sampleRate:context.sampleRate,onStart:()=>{$('#user-state').textContent='Bạn đang nói…';state('listening','Đang nghe bạn. Ngừng nói một chút để robot trả lời.');},onSegment:replyVoice});
+ segmenter=new VoiceSegmenter({sampleRate:context.sampleRate,onStart:()=>{pacer.speaking();$('#user-state').textContent='Bạn đang nói…';state('listening','Đang nghe bạn. Ngừng nói một chút để robot trả lời.');},onSegment:replyVoice});
  processor.onaudioprocess=event=>{if(active&&!busy&&performance.now()>=ignoreUntil)segmenter.process(event.inputBuffer.getChannelData(0),performance.now());};
- mic.connect(processor);processor.connect(muter);muter.connect(context.destination);ready();
+ mic.connect(processor);processor.connect(muter);muter.connect(context.destination);
+ silenceTimer=setInterval(()=>{
+  const now=performance.now();
+  if(!active||busy||paused||segmenter?.recording||segmenter?.voiceSince!==null||now-lastFaceAt>2000)return;
+  if(pacer.poll(now))ask({kind:'followup'});
+ },500);
+ await ask({kind:'greeting'});
 }
 window.addEventListener('robot:session',event=>{if(!event.detail.active){stop();return;}begin(event.detail.stream).catch(error=>{const message=error.message;$('#camera-stop').click();state('error',message);});});
-window.addEventListener('robot:observation',event=>{if(!active||busy||paused||segmenter?.recording)return;const prompt=companion.observe(event.detail.motion,event.detail.now);if(prompt)ask(prompt);});
+window.addEventListener('robot:observation',event=>{
+ if(!active)return;
+ if(event.detail.motion)lastFaceAt=event.detail.now;
+ if(busy||paused||segmenter?.recording||segmenter?.voiceSince!==null)return;
+ const prompt=companion.observe(event.detail.motion,event.detail.now,event.detail.emotion);if(prompt)ask(prompt);
+});
 $('#voice-retry').addEventListener('click',async()=>{
  if(!active||busy)return;
- try{await unlock();if(retryMode==='speech'&&lastText){const ticket=generation;busy=true;segmenter?.setEnabled(false);await speak(lastText,ticket);if(ticket===generation)ready();}else{emptyTurns=0;ready();}}catch(error){fail(error,retryMode);}
+ try{await unlock();if(retryMode==='speech'&&lastText){const ticket=generation;busy=true;segmenter?.setEnabled(false);await speak(lastText,ticket);if(ticket===generation){companion.complete();ready();}}else{emptyTurns=0;ready();}}catch(error){fail(error,retryMode);}
 });
 fetch('/api/status').then(response=>response.json()).then(data=>{$('#chat-provider').textContent=data.configured?'Gemini · Giọng Nhật · Micro tự nhận lời nói':'Chưa cấu hình khóa Gemini trên máy chủ.';}).catch(()=>{$('#chat-provider').textContent='Hãy chạy bằng MO-ROBOT-CAMERA.bat để kết nối âm thanh.';});

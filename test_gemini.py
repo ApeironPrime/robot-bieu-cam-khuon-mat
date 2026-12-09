@@ -36,6 +36,14 @@ class ProviderTests(unittest.TestCase):
         with self.assertRaises(ChatError):build_contents({'kind':'reply','message':'x'*501})
         result=build_contents({'kind':'reply','message':'今日は疲れました','history':[{'role':'model','text':'何かありましたか？'}]})
         self.assertEqual(result[-1]['parts'][0]['text'],'今日は疲れました')
+    def test_contextual_greeting_and_silence_followup(self):
+        self.assertIn('一日',build_contents({'kind':'greeting'})[-1]['parts'][0]['text'])
+        history=[{'role':'user','text':'明日は試験です'},{'role':'model','text':'何の試験ですか？'}]
+        contents=build_contents({'kind':'followup','history':history})
+        self.assertEqual(contents[0]['parts'][0]['text'],'明日は試験です')
+        self.assertIn('繰り返さない',contents[-1]['parts'][0]['text'])
+        self.assertIn('断られたら質問せず',SYSTEM_PROMPT)
+
     def test_errors_never_return_upstream_secret(self):
         with patch('gemini_backend.urlopen',side_effect=HTTPError('url',403,'test-secret',{},None)):
             with self.assertRaises(ChatError) as result:GeminiChat({'GEMINI_API_KEY':'test-secret'}).reply({'kind':'reply','message':'こんにちは'})
