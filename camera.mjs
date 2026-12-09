@@ -17,6 +17,7 @@ function stopCamera(message='Bật camera để robot làm theo khuôn mặt.'){
  start.disabled=!model;start.hidden=false;stop.disabled=true;stop.hidden=true;
  filter.reset();lastTime=-1;lastInfer=0;lastUI=0;
  $('#expression-label').textContent='Chờ bạn';say(message);robot(false);
+ window.dispatchEvent(new CustomEvent('robot:observation',{detail:{motion:null,now:performance.now()}}));
 }
 function loop(now){
  if(!active)return;
@@ -28,6 +29,7 @@ function loop(now){
    const raw=points&&result.faceBlendshapes?.[0]?.categories?extractMotion(result.faceBlendshapes[0].categories,points,video.videoHeight/video.videoWidth):null;
    const value=filter.update(raw,now);
    robot(true,value);
+   window.dispatchEvent(new CustomEvent('robot:observation',{detail:{motion:raw?value.motion:null,now}}));
    if(now-lastUI>240){
     lastUI=now;
     $('#expression-label').textContent=value.face?describeMotion(value.motion):'Đang tìm bạn…';

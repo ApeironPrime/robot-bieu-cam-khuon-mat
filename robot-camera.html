@@ -6,6 +6,9 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#223844;font:15px/1.6 "Segoe UI",system-ui,sans-serif}main{max-width:760px;margin:auto;padding:36px 28px}h1{font-size:28px;font-weight:600;margin:0 0 6px}header p{margin:0;color:#657783}.robot-card{margin-top:26px;background:#fff;border:1px solid #e2e8ed;border-radius:18px;padding:24px}#robot-face{display:block;width:100%;height:390px}.robot-caption{display:flex;justify-content:center;align-items:center;gap:8px;min-height:32px;color:#496371;font-size:14px}.status-dot{width:7px;height:7px;background:#a2b3bb;border-radius:50%}.is-tracking .status-dot{background:#399e78}.camera-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:20px}button{font:inherit;padding:10px 20px;min-height:44px;border:0;border-radius:9px;background:#235c77;color:#fff;cursor:pointer}button:disabled{opacity:.5;cursor:default}button:focus-visible{outline:3px solid #63bddc;outline-offset:3px}#camera-stop,#model-retry{background:#e6edf1;color:#2c4655}#camera-status{text-align:center;font-size:13px;color:#657d89;margin:12px 0 0;min-height:24px}.note{font-size:13px;color:#657783;margin:18px 0 0;text-align:center}footer{font-size:12px;color:#7a8992;margin-top:22px;text-align:center}[hidden]{display:none!important}#webcam{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;clip-path:inset(50%)}@media(max-width:600px){main{padding:24px 16px}h1{font-size:24px}.robot-card{padding:16px}#robot-face{height:320px}}
 </style>
+<style>
+.conversation{max-width:520px;margin:14px auto 0}.robot-message{margin:0;padding:15px 18px;background:#edf4f7;border-radius:12px;color:#294b5e;line-height:1.7}.your-message{margin:12px 2px 8px;font-size:13px;color:#687b87;overflow-wrap:anywhere}.quick-replies{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.quick-replies button{background:#edf1f4;color:#415b6a;padding:7px 13px;min-height:40px;font-size:13px}#reply-form{display:flex;gap:8px;margin-top:12px}#reply-text{min-width:0;flex:1;font:inherit;border:1px solid #cedce4;border-radius:9px;padding:9px 12px;color:#223844;background:#fff}#reply-text:focus-visible{outline:2px solid #63bddc;outline-offset:2px}.conversation-note{margin:10px 2px 0;font-size:11px;color:#718590}@media(max-width:380px){#reply-form{flex-wrap:wrap}#reply-text{flex-basis:100%}}
+</style>
 </head>
 <body>
 <video id="webcam" autoplay muted playsinline aria-hidden="true"></video>
@@ -13,12 +16,19 @@
 <header><h1>Robot biểu cảm khuôn mặt</h1><p>Biểu cảm của bạn được thể hiện trên robot.</p></header>
 <section class="robot-card" aria-label="Robot biểu cảm">
 <div class="robot-stage"><canvas id="robot-face" role="img" aria-label="Robot đang chờ camera"></canvas><div class="robot-caption"><span class="status-dot" aria-hidden="true"></span><span id="expression-label">Chờ camera</span></div></div>
+<div class="conversation" aria-label="Trò chuyện với robot">
+<p id="robot-message" class="robot-message" role="status" aria-live="polite">Mình ở đây. Bạn cứ tự nhiên nhé.</p>
+<p id="your-message" class="your-message" hidden></p>
+<div id="quick-replies" class="quick-replies" hidden><button type="button">Mình ổn</button><button type="button">Để sau nhé</button></div>
+<form id="reply-form" hidden><label for="reply-text" hidden>Trả lời robot</label><input id="reply-text" type="text" maxlength="500" placeholder="Bạn muốn chia sẻ điều gì?" autocomplete="off"><button type="submit">Gửi</button></form>
+<p class="conversation-note">Robot có thể hiểu nhầm nét mặt. Bạn không cần trả lời nếu không muốn.</p>
+</div>
 <div class="camera-actions"><button id="camera-start" disabled>Đang khởi tạo…</button><button id="camera-stop" disabled hidden>Tắt camera</button><button id="model-retry" hidden>Thử lại</button></div>
 <p id="camera-status" role="status">Đang tải bộ nhận diện khuôn mặt…</p>
 </section>
-<p class="note">Thử cười, nháy mắt, nhướng mày, mím môi hoặc nói A–O–E.</p>
+<p class="note">Khi một biểu cảm giữ ổn định vài giây, robot sẽ hỏi thăm bạn.</p>
 <footer>Camera chỉ dùng để điều khiển biểu cảm, không hiển thị hình ảnh.<br>Xử lý trên máy, không thu âm hoặc lưu video.</footer>
 </main>
-<script type="module" src="./robot-face.mjs?v=10"></script><script type="module" src="./camera.mjs?v=10"></script>
+<script type="module" src="./robot-face.mjs?v=11"></script><script type="module" src="./conversation.mjs?v=11"></script><script type="module" src="./camera.mjs?v=11"></script>
 </body>
 </html>

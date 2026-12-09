@@ -4,6 +4,10 @@ Robot để bàn ảo mô phỏng mắt, lông mày, miệng và góc nghiêng �
 
 Giao diện chỉ hiển thị robot, không có khung xem hình camera. Webcam vẫn xử lý khuôn mặt trên máy sau khi bạn bấm Bật camera và cấp quyền.
 
+Robot cũng hỏi thăm khi một nét mặt giữ ổn định: có vẻ buồn khoảng 4 giây, cười 2,5 giây, căng thẳng 4 giây, bất ngờ 1,8 giây hoặc nhắm cả hai mắt 3 giây. Đây là quy tắc ước lượng từ chuyển động, không đo được tâm trạng thật. Robot dùng cách hỏi dè dặt, chờ bạn trả lời, có khoảng nghỉ giữa các câu hỏi và không hỏi lặp khi bạn giữ nguyên nét mặt. Bạn có thể nhắn lại, chọn “Mình ổn” để sửa suy đoán hoặc “Để sau nhé” để tạm ngưng hỏi trong 5 phút.
+
+Hội thoại là kịch bản cục bộ, không phải mô hình ngôn ngữ hoặc tư vấn tâm lý. Câu trả lời hiện dưới dạng chữ; không dùng micro. Tin nhắn không được lưu lâu dài hoặc gửi ra mạng. Chạy `node test-companion.mjs` để kiểm tra quy tắc phản hồi (nếu đã cài Node.js).
+
 ## Chạy ứng dụng
 
 Yêu cầu Python 3 và Chrome hoặc Edge. Không cần cài thư viện Python.
@@ -33,6 +37,8 @@ Không mở tệp HTML trực tiếp bằng `file://`: mô hình cần được 
 - `camera.mjs`: camera, vòng lặp nhận diện và quản lý quyền truy cập.
 - `robot-face.mjs`: hình vẽ và chuyển động robot.
 - `expression.mjs`: đặc trưng, hình học môi/mí mắt và lọc chuyển động.
+- `companion.mjs`: tín hiệu biểu cảm, câu hỏi thăm và bộ giới hạn tần suất.
+- `conversation.mjs`: lời thoại, trả lời bằng chữ và các lựa chọn phản hồi.
 - `chay_robot.py`: máy chủ tĩnh chỉ nghe trên `127.0.0.1`.
 
 Thư viện: MediaPipe Tasks Vision **0.10.21**, Face Landmarker. Giấy phép bên thứ ba và đường dẫn nguồn tải xem `vendor/LICENSE.txt`, `vendor/MEDIAPIPE-README.md`, `vendor/SOURCES.json`. Kho này không tự áp giấy phép mã nguồn mở cho phần mã ứng dụng.
