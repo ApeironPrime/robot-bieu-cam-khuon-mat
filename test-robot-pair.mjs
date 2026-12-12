@@ -1,22 +1,69 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import vm from 'node:vm';
-import {neutralMotion} from './expression.mjs';
-const handlers={},frames=[],traces=[[],[]];
-const canvases=traces.map((trace,index)=>({
- getContext(){return new Proxy({},{get:(_,key)=>(...args)=>{for(const arg of args)if(typeof arg==='number')assert(Number.isFinite(arg));traces[index].push([key,...args]);},set:()=>true});},
- getBoundingClientRect:()=>({width:400,height:320}),setAttribute(){},closest:()=>({classList:{toggle(){}}})
-}));
-const sandbox={neutralMotion,Float32Array,Math,devicePixelRatio:1,matchMedia:()=>({matches:false}),document:{querySelector:selector=>selector==='#robot-face'?canvases[0]:canvases[1]},window:{addEventListener:(type,f)=>handlers[type]=f},ResizeObserver:class{constructor(f){this.f=f}observe(){this.f()}},requestAnimationFrame:f=>frames.push(f)};
-vm.runInNewContext(fs.readFileSync(new URL('./robot-face.mjs',import.meta.url),'utf8').replace(/^import .*?;\r?\n/gm,''),sandbox);
-let now=0;
-function step(){for(let i=0;i<30;i++){const next=frames.splice(0);traces[0]=[];traces[1]=[];for(const f of next)f(now+=16);}}
-handlers['robot:face']({detail:{active:true,tracking:true,motion:{...neutralMotion(),eyeBlinkLeft:1,mouthFrownLeft:.6,mouthFrownRight:.6},label:'test'}});step();
-assert.equal(traces[0].filter(c=>c[0]==='roundRect'&&c[3]===22).length,1,'Left robot independently mirrors a wink');
-assert.equal(traces[1].filter(c=>c[0]==='roundRect'&&c[3]===22).length,2,'Companion keeps its own eyes');
-handlers['robot:companion']({detail:{state:'speaking',level:.8,cue:'sadLike'}});step();
-const openMouth=commands=>commands.some(c=>c[0]==='ellipse'&&c[1]===0&&c[2]===22&&c[4]>15);
-assert(openMouth(traces[1]),'Right mouth opens from the audio level');assert(!openMouth(traces[0]),'Assistant audio never drives the user avatar');
-handlers['robot:companion']({detail:{state:'listening',level:0}});step();assert(!openMouth(traces[1]));
-for(const commands of traces)assert.equal(commands.filter(c=>c[0]==='save').length,commands.filter(c=>c[0]==='restore').length);
-console.log('PASS two independent robots: left face mirroring, right sound-driven mouth, listening pose and finite balanced rendering.');
+import {neutralMotion,extractMotion} from './expression.mjs';
+import {STATES,FaceMachine,responsePose,servo,classifyFace} from './behavior.mjs';
+import {Companion} from './companion.mjs';
+import {oled,software} from './display.mjs';
+const m=values=>({...neutralMotion(),...values});
+const machine=new FaceMachine();
+let now=0,frame;
+function feed(patch,ms,scores=null,talking=false){
+ for(let i=0;i<ms;i+=50)frame=machine.update(patch===null?null:m(patch),scores,now+=50,talking);
+ return frame;
+}
+const relaxed={mouthFrownLeft:.23,mouthFrownRight:.21,browInnerUp:.18,pitch:.11,faceGeometry:1,outer0Y:.03,outer6Y:.03};
+assert.equal(feed(null,500).state,'away');
+feed(relaxed,2000);const before=frame.progress;
+feed(null,2500);assert.equal(frame.progress,before);
+feed({mouthSmileLeft:.8,mouthSmileRight:.9},1000);assert.equal(frame.progress,before);
+feed(relaxed,3400);assert.equal(frame.state,'neutral');assert(Math.abs(frame.motion.pitch)<1e-5);
+feed(relaxed,1000);assert.equal(frame.state,'neutral','Naturally lowered corners are a reference, not a check-in');
+const slight={...relaxed,mouthFrownLeft:.32,mouthFrownRight:.3,outer0Y:.08,outer6Y:.08,browInnerUp:.34};
+assert.equal(feed(slight,500).state,'neutral');
+assert.equal(feed(slight,300).state,'sadLike');assert.equal(frame.latency,650);
+const companion=new Companion();let prompt;
+for(let i=0;i<85;i++){feed(slight,50);prompt=companion.observe(frame.motion,now,null,frame.state)||prompt;}
+assert.equal(prompt.cue,'sadLike');
+const concerned=responsePose(frame,{state:'speaking',level:.7},now);
+assert.equal(concerned.mouthSmileLeft,0);assert.equal(concerned.jawOpen,.7);assert(guardFinite(concerned));
+function guardFinite(v){return Object.values(v).every(Number.isFinite);}
+assert.equal(feed(relaxed,600).state,'neutral');
+assert.equal(feed({eyeBlinkLeft:1,eyeBlinkRight:1},200).state,'neutral');
+assert.equal(feed({eyeBlinkLeft:1},250).state,'wink');
+assert.equal(responsePose(frame,{},now).eyeBlinkRight,1);
+assert.equal(frame.motion.eyeBlinkRight,0);
+feed(relaxed,700);feed({jawOpen:.9,eyeSquintLeft:.5,eyeSquintRight:.5},1300,null,true);
+assert.notEqual(frame.state,'yawn','Talking must not look like yawning');
+assert.equal(feed(null,100).state,'neutral');assert.equal(feed(null,500).state,'away');
+assert.equal(feed(relaxed,50).state,'neutral');
+for(const [state,patch,emotion] of [
+ ['smiling',{mouthSmileLeft:.7,mouthSmileRight:.8}],
+ ['tenseLike',{browDownLeft:.9,browDownRight:.9,mouthPressLeft:.5,mouthPressRight:.5}],
+ ['yawn',{jawOpen:.8,eyeSquintLeft:.6,eyeSquintRight:.6}],
+ ['surprised',{jawOpen:.6,eyeWideLeft:.7,eyeWideRight:.7}],
+ ['thoughtful',{eyeLookUpLeft:.84,eyeLookUpRight:.7,roll:.25}],
+ ['discomfort',{}, {disgust:.81,neutral:.13}],
+ ['fear',{}, {fear:.68,neutral:.3}],
+ ['pucker',{mouthPucker:.82}],['eyesClosed',{eyeBlinkLeft:.97,eyeBlinkRight:.95}]
+]){
+ const turn=feed(patch,1400,emotion);assert.equal(turn.state,state);
+ assert(guardFinite(responsePose(turn,{state:'listening'},now)));
+}
+assert.equal(classifyFace(m({}),{sadness:.7,neutral:.3},{sadness:.69}),'neutral');
+const pose={yaw:0,pitch:0,roll:0},target={yaw:1,pitch:-1,roll:.7};
+servo(pose,target,20);assert(pose.yaw<=.033&&pose.pitch>=-.0231);
+for(let i=0;i<90;i++)servo(pose,target,25);
+assert(pose.yaw<=.55&&pose.pitch>=-.32&&pose.roll<=.36&&pose.yaw>.54);
+const points=Array.from({length:478},()=>({x:.5,y:.45}));points[33].x=.25;points[263].x=.58;
+assert(extractMotion([],points).positionX>0);
+// Exercise all face drawings and the non-WebGL path with a finite-coordinate guard.
+const ops=[];
+const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{get:(obj,key)=>obj[key]||((...args)=>{for(const arg of args)if(typeof arg==='number')assert(Number.isFinite(arg));ops.push(key);})});
+globalThis.document={createElement:()=>({getContext:()=>ctx})};
+const display=oled(),draw=software({width:430,height:360,getContext:()=>ctx},display.screen,'#62cffe');
+for(const state of Object.keys(STATES)){
+ const turn=responsePose({state,entered:0},{state:'listening'},230);
+ display.paint(turn,'#62cffe',0,true,state==='smiling');draw(turn,STATES[state][2]);
+}
+assert.equal(ops.filter(x=>x==='drawImage').length,Object.keys(STATES).length);
+assert.equal(ops.filter(x=>x==='save').length,ops.filter(x=>x==='restore').length);
+console.log('PASS personal calibration, held cues, FER+ bias, speech, independent poses, servo limits, OLED and software rendering.');

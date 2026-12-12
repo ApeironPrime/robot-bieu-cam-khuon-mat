@@ -7,8 +7,11 @@ from gemini_backend import ChatError
 STATIC_FILES={'robot-camera.html','robot-face.mjs','camera.mjs','expression.mjs','conversation.mjs','companion.mjs','audio-utils.mjs','vendor/vision_bundle.mjs','vendor/face_landmarker.task','vendor/wasm/vision_wasm_internal.js','vendor/wasm/vision_wasm_internal.wasm','vendor/wasm/vision_wasm_nosimd_internal.js','vendor/wasm/vision_wasm_nosimd_internal.wasm'}
 STATIC_FILES.update({'emotion.mjs','vendor/emotion/ort.wasm.min.mjs','vendor/emotion/ort-wasm-simd-threaded.mjs','vendor/emotion/ort-wasm-simd-threaded.wasm','vendor/emotion/emotion-ferplus-8.onnx'})
 
+STATIC_FILES.update({'behavior.mjs','display.mjs','model.mjs','studio.mjs','studio.css','vendor/three/three.mjs','vendor/three/rounded.mjs'})
+STATIC_FILES.update('vendor/manrope/manrope-'+subset+'-wght-normal.woff2' for subset in ('latin','latin-ext','vietnamese'))
+
 class Handler(http.server.SimpleHTTPRequestHandler):
-    extensions_map={**http.server.SimpleHTTPRequestHandler.extensions_map,'.mjs':'text/javascript','.wasm':'application/wasm'}
+    extensions_map={**http.server.SimpleHTTPRequestHandler.extensions_map,'.mjs':'text/javascript','.css':'text/css','.woff2':'font/woff2','.wasm':'application/wasm'}
     def log_message(self,*_args):pass
     def end_headers(self):
         self.send_header('Permissions-Policy','camera=(self), microphone=(self)')

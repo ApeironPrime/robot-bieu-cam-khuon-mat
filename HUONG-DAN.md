@@ -1,12 +1,34 @@
-# Hai robot trò chuyện bằng giọng Nhật
+# Mimo · Đề tài 6
 
-1. Chạy `MO-ROBOT-CAMERA.bat`. Khi chạy trên máy mới, sao chép `.env.example` thành `.env`, điền khóa Gemini và khởi động lại.
-2. Bấm **Bắt đầu trò chuyện**, chọn Cho phép cho **cả camera và micro**.
-3. Robot trái đại diện cho bạn, làm theo mắt/miệng/góc đầu. Robot phải hỏi thăm bằng giọng Nhật khi nét mặt thay đổi ổn định.
-4. Bạn nói đáp bằng tiếng Việt hoặc tiếng Nhật, rồi ngừng khoảng một giây. Lời nói tự nhận và hiện thành phụ đề; robot phải nói tiếp bằng tiếng Nhật. Không có ô gõ chat.
-5. Trong lúc robot nói, hãy đợi hết câu rồi đáp lại để tránh vọng tiếng. Mỗi lượt nói tối đa 15 giây.
-6. Bấm **Dừng trò chuyện** để đóng camera và micro. Rời trang cũng tự dừng. Nếu có lỗi nghe/phát tiếng, dùng nút Nói lại/Nghe lại.
+**Xây dựng mô hình robot để bàn biểu thị trạng thái theo biểu cảm khuôn mặt.** Hai robot ảo dùng webcam của máy tính. Không cần mua thiết bị.
 
-Không hiện ảnh camera hoặc gửi hình ảnh đi. Giọng nói ngắn, mô tả biểu cảm và ngữ cảnh được gửi tới Gemini; cần Internet và hạn mức API. Không ghi âm thành tệp hoặc lưu lịch sử lâu dài. Khóa Gemini chỉ ở `.env` cục bộ, không lên GitHub.
+## Chạy thử
 
-Robot ước lượng nét mặt, không biết chắc tâm trạng. Hai robot giữ mẫu đơn giản ban đầu, không có tay hay giáp cơ khí.
+1. Mở `MO-ROBOT-CAMERA.bat` trên Windows. Khi cửa sổ máy chủ mở, giữ cửa sổ đó trong lúc dùng ứng dụng.
+2. Chọn **Xem mô phỏng** để chạy 12 tình huống mẫu không cần camera, micro hoặc API. Bấm **Trình diễn** để mở bảng đo. Bấm **Dừng mô phỏng** khi xem xong.
+3. Chọn **Bắt đầu trò chuyện**, cho phép camera và micro. Nếu chưa cấu hình Gemini, nút **Bật camera** cho phép dùng riêng phần biểu cảm.
+4. Nhìn thẳng, giữ mặt thư giãn đến khi thanh hiệu chỉnh đầy. Cần khoảng 5 giây có mặt hợp lệ. Mỉm cười rõ, nhắm mắt hoặc quay đầu nhiều sẽ tạm dừng quá trình. Bắt đầu lại phiên để hiệu chỉnh cho người khác.
+5. Nói tiếng Việt hoặc tiếng Nhật khi Mimo đang nghe. Dừng khoảng một giây để gửi một lượt. Miệng Mimo chuyển động theo tiếng Nhật phát ra. Nói “để sau” để tạm ngừng gợi chuyện. Dừng phiên hoặc rời trang khi xong.
+
+## Kịch bản bảo vệ khoảng hai phút
+
+| Thao tác | Điều cần quan sát |
+|---|---|
+| Mở Trình diễn, bật camera và hiệu chỉnh | Nhãn chuyển từ quan sát sang chú ý. Chỉ số FPS xuất hiện khi có khung hình. |
+| Cười, nghỉ rồi nháy một mắt | Robot trái làm theo từng bên. Mimo cười cong mắt rồi nháy mắt đáp lại. |
+| Trễ hai khóe môi, nâng giữa hai chân mày khoảng 5 giây | Nếu máy nhận nét buồn, Mimo nghiêng đầu, hạ khóe miệng và đổi đèn xanh. Câu hỏi tiếng Nhật có thể đến sau khi nét mặt ổn định và robot hết thời gian nghỉ giữa các câu. |
+| Trả lời rồi chuyển sang cười | Robot đổi nét mặt cả trong lúc hội thoại. Miệng ưu tiên khớp âm thanh khi Mimo nói. |
+| Ra khỏi vùng camera rồi quay lại | Sau khoảng 0,42 giây mất dấu, Mimo chuyển sang chờ. Khi thấy mặt trở lại, hệ thống tiếp tục theo dõi. |
+| Dừng và xuất CSV | Kiểm tra nhãn, điểm FER+, độ trễ, góc cổ và số lần chuyển trạng thái. Xuất trước khi mở phiên mới. |
+
+## Đọc kết quả
+
+- Biểu đồ màu ghi các đoạn trạng thái trong 60 giây gần nhất. Số cạnh mỗi nhãn là số đoạn quan sát trong cửa sổ đó.
+- CSV chứa cả phiên, lấy khoảng bốn mẫu mỗi giây và thêm một mẫu lúc đổi trạng thái. `type=live` là camera. `type=sim` là tín hiệu mẫu. Dữ liệu mô phỏng để trống điểm FER+ và FPS nhận diện.
+- `ms` là thời gian từ đầu phiên. `hold` là thời gian đã giữ trạng thái. `delay` là thời gian từ lần đầu nhận ra dấu hiệu liên tục đến khi FSM đổi trạng thái, gồm thời gian lọc. Đơn vị là mili giây. Chỉ lấy một giá trị delay cho mỗi lần chuyển, không lấy trung bình trên mọi dòng.
+- `model` và `score` là lớp FER+ đứng đầu và điểm 0–1. Nhãn kết hợp `state` có thể khác vì còn dùng điểm mốc và hiệu chỉnh riêng. `fps` đếm khung hình phân tích mặt trong cửa sổ 2 giây. `yaw`, `pitch`, `roll` là góc hiện tại theo độ của cổ Mimo trong mô phỏng.
+- Muốn đánh giá định lượng, chuẩn bị danh sách biểu cảm yêu cầu trước khi quay. Thử nhiều lần, xen kẽ mặt thư giãn và ghi nhãn thực hiện độc lập. So sánh từng lượt với nhãn máy, tính số lượt đúng chia tổng số lượt và thống kê những cặp hay nhầm. Biểu cảm chỉ gợi ý về nét mặt, không xác định được cảm xúc thật.
+
+## Dữ liệu
+
+Ảnh webcam được xử lý cục bộ. Khi dùng hội thoại, đoạn nói ngắn, nhãn biểu cảm và ngữ cảnh gần đây được gửi tới Google Gemini. CSV không có âm thanh, ảnh hoặc nội dung trò chuyện. Không có Internet vẫn dùng được mô phỏng và nhận diện khuôn mặt với các tệp đi kèm. Khóa Gemini chỉ đặt trong `.env` trên máy.

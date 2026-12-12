@@ -1,57 +1,67 @@
 import {neutralMotion} from './expression.mjs';
-function mountRobot(canvas,{assistant=false,cyan='#76d8f1'}={}){
-const ctx=canvas.getContext('2d');
-let assistantState={state:'idle',level:0,cue:null};
-const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let target=neutralMotion(),motion=neutralMotion(),tracking=false,width=500,height=360,last=0;
-
-function oval(x,y,rx,ry,color){ctx.beginPath();ctx.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),0,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();}
-function box(x,y,w,h,r,fill,edge){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(edge){ctx.strokeStyle=edge;ctx.lineWidth=2;ctx.stroke();}}
-function line(p,color=cyan,weight=5){ctx.beginPath();ctx.moveTo(p[0],p[1]);p.length===6?ctx.quadraticCurveTo(...p.slice(2)):ctx.lineTo(...p.slice(2));ctx.strokeStyle=color;ctx.lineWidth=weight;ctx.lineCap='round';ctx.stroke();}
-function mouth(m){
- if(m.faceGeometry>.5){
-  ctx.save();ctx.translate(m.mouthShift*90,23);
-  const points=Array.from({length:12},(_,i)=>({x:m['inner'+i+'X']*90,y:m['inner'+i+'Y']*90}));
-  ctx.beginPath();ctx.moveTo((points[11].x+points[0].x)/2,(points[11].y+points[0].y)/2);
-  for(let i=0;i<12;i++){const a=points[i],b=points[(i+1)%12];ctx.quadraticCurveTo(a.x,a.y,(a.x+b.x)/2,(a.y+b.y)/2);}
-  ctx.closePath();ctx.fillStyle='#0a1820';ctx.fill();ctx.strokeStyle=cyan;ctx.lineWidth=3;ctx.stroke();ctx.restore();
- }else{
-  const smile=(m.mouthSmileLeft+m.mouthSmileRight)/2,frown=(m.mouthFrownLeft+m.mouthFrownRight)/2;
-  const half=26+smile*10-m.mouthPucker*16;
-  if(m.jawOpen>.2)oval(0,22,Math.max(8,half*.6),5+m.jawOpen*17,cyan);
-  else line([-half,15-m.mouthSmileLeft*10+m.mouthFrownLeft*9,0,27+smile*12-frown*23,half,15-m.mouthSmileRight*10+m.mouthFrownRight*9],cyan,4);
+import {STATES,responsePose,servo} from './behavior.mjs';
+import {oled,software} from './display.mjs';
+let frame={state:'idle',entered:0,motion:null},voice={state:'idle',level:0};
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+window.addEventListener('robot:companion',e=>{voice=e.detail;});
+window.addEventListener('robot:frame',e=>{frame=e.detail;});
+const keys=Object.keys(neutralMotion()).filter(k=>!['roll','pitch','yaw'].includes(k));
+const idle={...neutralMotion(),mouthSmileLeft:.56,mouthSmileRight:.56,yaw:.18,roll:-.052};
+function mount(canvas,assistant,model){
+ const color=assistant?'#ffb264':'#47e8ff',display=oled(),motion=assistant?responsePose(frame,voice,0):{...idle};
+ let render;
+ if(model){
+  try{render=model.makeModel(canvas,display.screen,color);}catch(e){console.warn('WebGL',e);}
  }
-}
-function draw(now){
- const dt=last?Math.min(80,now-last):16;last=now;
- const alpha=1-Math.exp(-dt/32);for(const key in motion)motion[key]+=(target[key]-motion[key])*alpha;
- const m=motion,t=reduced?0:now/1000;
- ctx.clearRect(0,0,width,height);ctx.save();const scale=Math.min(width/310,height/330);ctx.translate(width/2,height/2+1);ctx.scale(scale,scale);
- ctx.globalAlpha=.09;oval(0,134,107,8,'#233c4a');ctx.globalAlpha=1;
- box(-66,101,132,27,14,'#243b49','#526b79');box(-40,63,80,51,19,'#1a2a35','#526b79');box(-12,78,24,5,3,cyan);
- ctx.translate(m.yaw*12,m.pitch*10);ctx.rotate(m.roll);
- line([0,-106,0,-125],'#526b79',4);oval(0,-131,7,7,cyan);
- box(-124,-48,17,39,8,'#243b49','#526b79');box(107,-48,17,39,8,'#243b49','#526b79');
- box(-110,-108,220,173,40,'#253c49','#526b79');box(-96,-94,192,144,30,'#0f1c25');
- for(const [side,x] of [['Left',-43],['Right',43]]){
-  const blink=tracking&&!assistant?m['eyeBlink'+side]:(!reduced&&t%5.2>5.04?1:0);
-  const lookX=(m['eyeLookOut'+side]-m['eyeLookIn'+side])*(side==='Left'?-1:1)*6;
-  const lookY=(m['eyeLookDown'+side]-m['eyeLookUp'+side])*5;
-  const measured=m.eyeGeometry>.5?Math.min(1.4,m['eyeAspect'+side]/.27):1;
-  const eyeHeight=Math.max(2,((34+m['eyeWide'+side]*13-m['eyeSquint'+side]*13)*(1-blink))*(.4+.6*measured));
-  if(blink>.75)line([x-13,-29,x,-25,x+13,-29],cyan,4);
-  else box(x-11+lookX,-30-eyeHeight/2+lookY,22,eyeHeight,Math.min(11,eyeHeight/2),cyan);
-  const outer=-62-m['browOuterUp'+side]*11,inner=-62-m.browInnerUp*11+m['browDown'+side]*12;
-  const a=side==='Left'?outer:inner,b=side==='Left'?inner:outer;
-  ctx.globalAlpha=.55;line([x-16,a,x,-66-m['browOuterUp'+side]*6,x+16,b],cyan,3);ctx.globalAlpha=1;
+ if(!render){
+  if(canvas.getContext('2d')===null){const fresh=canvas.cloneNode();canvas.replaceWith(fresh);canvas=fresh;}
+  render=software(canvas,display.screen,color);
  }
- mouth(m);ctx.restore();requestAnimationFrame(draw);
+ canvas.dataset.renderer=model&&canvas.getContext('webgl2')?'3d':'canvas';
+ const resize=()=>{
+  const {width,height}=canvas.getBoundingClientRect();const ratio=Math.min(devicePixelRatio||1,1.75);
+  canvas.width=Math.max(1,Math.round(width*ratio));canvas.height=Math.max(1,Math.round(height*ratio));
+ };
+ new ResizeObserver(resize).observe(canvas);resize();
+ let label='';
+ return (now,dt)=>{
+  const reducedMotion=reduced.matches;
+  const target=assistant?responsePose(frame,voice,now,reducedMotion):frame.motion||idle;
+  const pose={...target};
+  if((assistant||!frame.motion)&&!reducedMotion){
+   pose.pitch+=.016*Math.sin(now/970+(assistant?1:0));
+   pose.roll+=.022*Math.sin(now/1430+(assistant?1.8:0));
+  }
+  if(assistant&&frame.motion){
+   const glance=(frame.motion.positionX||0)*.45-.12;
+   pose.eyeLookInRight=pose.eyeLookOutLeft=Math.max(0,-glance);
+   pose.eyeLookOutRight=pose.eyeLookInLeft=Math.max(0,glance);
+   pose.eyeLookDownLeft=pose.eyeLookDownRight=Math.max(0,(frame.motion.positionY||0)*.5);
+   pose.yaw+=Math.min(.12,Math.max(-.12,frame.motion.yaw*.13+(frame.motion.positionX||0)*.17));
+   pose.pitch+=Math.min(.07,Math.max(-.07,(frame.motion.positionY||0)*.13));
+  }
+  servo(motion,pose,dt);
+  const alpha=1-Math.exp(-dt/(assistant?68:28));
+  for(const key of keys)motion[key]+=((target[key]||0)-motion[key])*alpha;
+  const blink=(assistant||!frame.motion)&&!reducedMotion?Math.max(0,1-Math.abs((now+(assistant?700:0))%4700-4460)/108):0;
+  const tint=assistant?STATES[frame.state][2]:color;
+  display.paint(motion,color,blink,assistant,assistant&&frame.state==='smiling');
+  render(motion,tint);
+  const next=STATES[frame.state][assistant?1:0];
+  if(next!==label){label=next;canvas.setAttribute('aria-label',(assistant?'Mimo · ':'Bạn · ')+next);}
+  if(assistant)window.dispatchEvent(new CustomEvent('robot:pose',{detail:{yaw:motion.yaw,pitch:motion.pitch,roll:motion.roll}}));
+ };
 }
-if(!assistant)window.addEventListener('robot:face',e=>{tracking=e.detail.active&&e.detail.tracking;target=tracking?e.detail.motion:neutralMotion();canvas.setAttribute('aria-label',tracking?'Robot bên trái biểu thị: '+e.detail.label:'Robot bên trái đang chờ camera');canvas.closest('.robot-stage').classList.toggle('is-tracking',tracking);});
-else window.addEventListener('robot:companion',e=>{assistantState={...assistantState,...e.detail};target=neutralMotion();target.mouthSmileLeft=target.mouthSmileRight=.2;target.jawOpen=assistantState.state==='speaking'?Math.max(.03,assistantState.level):0;target.roll=assistantState.state==='listening'?-.04:0;if(assistantState.cue==='sadLike')target.browInnerUp=.22;tracking=assistantState.state!=='idle';canvas.setAttribute('aria-label','Robot bên phải: '+assistantState.state);});
-new ResizeObserver(()=>{const rect=canvas.getBoundingClientRect();width=rect.width;height=rect.height;const ratio=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);}).observe(canvas);
-requestAnimationFrame(draw);
-
+let model=null;
+if(document.createElement('canvas').getContext('webgl2')){
+ try{model=await import('./model.mjs');}catch(error){console.warn('3D unavailable',error);}
 }
-mountRobot(document.querySelector("#robot-face"));
-mountRobot(document.querySelector("#companion-face"),{assistant:true,cyan:"#f0bf74"});
+const draw=[mount(document.querySelector('#robot-face'),false,model),mount(document.querySelector('#companion-face'),true,model)];
+let last=-100;
+function animate(now){
+ requestAnimationFrame(animate);
+ if(now-last<(frame.state==='idle'?40:26))return;
+ const dt=Math.min(110,now-last);last=now;
+ for(const update of draw)update(now,dt);
+}
+requestAnimationFrame(animate);

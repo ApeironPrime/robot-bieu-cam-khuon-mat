@@ -1,14 +1,79 @@
 <!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hai robot — hội thoại tiếng Nhật</title><style>
-*{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#223844;font:15px/1.6 "Segoe UI",system-ui,sans-serif}main{max-width:1040px;margin:auto;padding:32px 24px}h1{font-size:27px;font-weight:600;margin:0 0 6px}header p{margin:0;color:#667b88}.pair{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:26px}.robot-card{min-width:0;background:#fff;border:1px solid #dfe7ec;border-radius:20px;padding:20px;display:flex;flex-direction:column}.robot-card.assistant{background:#fffdf8;border-color:#e9e2d4}.robot-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.robot-heading h2{margin:0;font-size:18px;font-weight:600}.robot-heading span{font-size:12px;color:#6e8290}.robot-stage{min-width:0}canvas{display:block;width:100%;height:320px}.robot-caption{min-height:28px;text-align:center;color:#577280;font-size:13px}.subtitle{margin:16px 0 0;padding:14px 16px;background:#edf4f7;border-radius:12px;min-height:76px;overflow-wrap:anywhere;line-height:1.8}.assistant .subtitle{background:#f7f0e3;color:#685236}#your-message{color:#5e7380}.controls{text-align:center;margin-top:22px}button{font:inherit;padding:12px 22px;min-height:46px;border:0;border-radius:10px;background:#235c77;color:#fff;cursor:pointer}button:disabled{opacity:.5;cursor:default}button:focus-visible{outline:3px solid #63bddc;outline-offset:3px}#camera-stop,#voice-retry,#model-retry{background:#e5edf1;color:#2c4655}.button-row{display:flex;justify-content:center;flex-wrap:wrap;gap:10px}#voice-status{margin:12px 0 0;font-weight:500;color:#35596c}#camera-status,#chat-provider{font-size:12px;color:#718590;margin:6px 0}.note,footer{font-size:12px;color:#768994;text-align:center;line-height:1.7}footer{margin-top:22px}[hidden]{display:none!important}#webcam{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;clip-path:inset(50%)}html[data-voice-state="speaking"] .assistant{border-color:#d5b672;box-shadow:0 0 0 2px #ead9b333}html[data-voice-state="listening"] .robot-card:first-child{border-color:#a8ccdc}@media(max-width:600px){main{padding:22px 12px}h1{font-size:23px}.pair{gap:10px;margin-top:20px}.robot-card{padding:12px 8px;border-radius:15px}.robot-heading{display:block}.robot-heading h2{font-size:16px}.robot-heading span{font-size:11px}canvas{height:230px}.subtitle{padding:10px;font-size:13px;min-height:100px}.robot-caption{font-size:11px}}@media(max-width:360px){canvas{height:200px}.subtitle{font-size:12px}}
-</style></head><body>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b101c"><title>Mimo · Robot biểu cảm</title>
+<link rel="stylesheet" href="studio.css"><link rel="icon" href="data:,">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+<symbol id="bot" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="15" rx="6"/><path d="M12 6V3M10 3h4M1 12v3m22-3v3M9 12v3m6-3v3"/></symbol>
+<symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></symbol>
+<symbol id="chart" viewBox="0 0 24 24"><path d="M4 19V9m5 10V4m5 15v-6m5 6V7"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14m0 2.9v.2"/></symbol>
+<symbol id="cam" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4Z"/></symbol>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5Z"/><path d="m8 12 3 3 5-6"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="m6 4 13 8-13 8Z"/></symbol>
+</svg>
 <video id="webcam" autoplay muted playsinline aria-hidden="true"></video>
-<main><header><h1>Hai robot, một cuộc trò chuyện</h1><p>Bên trái là bạn. Bên phải nghe bạn và hỏi thăm bằng giọng Nhật.</p></header>
+<header><div class="bar">
+<div class="brand"><span class="logo"><svg><use href="#bot"/></svg></span>Mimo<span class="divider"></span><span class="tagline">Robot biểu cảm</span></div>
+<nav><button id="demo-toggle" aria-controls="demo" aria-expanded="false"><svg><use href="#chart"/></svg>Trình diễn</button><button id="help-button" aria-label="Hướng dẫn" title="Hướng dẫn"><svg><use href="#help"/></svg></button></nav>
+</div></header>
+<main>
+<div class="topline"><h1>Phòng tương tác</h1><div class="connection"><i></i><span id="connection">Chưa kết nối</span></div></div>
+<section class="stage" aria-label="Hai robot để bàn">
+<div class="grid"></div>
 <div class="pair">
-<section class="robot-card" aria-label="Robot bên trái đại diện cho bạn"><div class="robot-heading"><h2>Bạn</h2><span>Biểu cảm qua camera</span></div><div class="robot-stage"><canvas id="robot-face" role="img" aria-label="Robot bên trái đang chờ camera"></canvas><div id="expression-label" class="robot-caption">Chờ camera</div></div><p id="user-state" class="robot-caption">Biểu cảm của bạn</p><p id="your-message" class="subtitle">Lời bạn nói sẽ được nhận tự động, không cần gõ.</p></section>
-<section class="robot-card assistant" aria-label="Robot bên phải trò chuyện bằng tiếng Nhật"><div class="robot-heading"><h2>Người bạn</h2><span>日本語で話します</span></div><div class="robot-stage"><canvas id="companion-face" role="img" aria-label="Robot bên phải đang chờ trò chuyện"></canvas><div id="companion-state" class="robot-caption">Sẵn sàng hỏi thăm</div></div><p class="robot-caption">Giọng Nhật · nghe qua micro</p><p id="robot-message" class="subtitle" lang="ja" aria-live="polite">表情を見ながら、そばにいます。話したくなったら、声をかけてくださいね。</p></section>
+<article class="left">
+<div class="name"><span><svg><use href="#person"/></svg></span><h2>Bạn</h2></div>
+<div class="viewport"><div class="dock"></div><canvas id="robot-face" role="img" aria-label="Robot đại diện cho bạn"></canvas></div>
+<div class="pose"><i></i><span id="expression-label">Chờ camera</span></div>
+</article>
+<div class="bridge" aria-hidden="true"><div id="wave"></div></div>
+<article class="right">
+<div class="name"><span><svg><use href="#bot"/></svg></span><h2>Mimo</h2></div>
+<div class="viewport"><div class="dock"></div><canvas id="companion-face" role="img" aria-label="Robot đồng hành"></canvas></div>
+<div class="pose"><i></i><span id="reaction-label">Sẵn sàng</span></div>
+</article>
 </div>
-<div class="controls"><div class="button-row"><button id="camera-start" disabled>Đang khởi tạo…</button><button id="camera-stop" disabled hidden>Dừng trò chuyện</button><button id="voice-retry" hidden>Nói lại</button><button id="model-retry" hidden>Thử lại</button></div><p id="voice-status" role="status">Bắt đầu rồi cho phép camera và micro. Sau đó bạn chỉ cần nói.</p><p id="camera-status" role="status">Đang tải bộ nhận diện khuôn mặt…</p><p id="chat-provider">Gemini · Giọng Nhật</p></div>
-<p class="note">Robot chào khi bắt đầu, hỏi theo nét mặt và gợi tiếp nếu bạn im lặng. Khi robot nói xong, bạn có thể đáp bằng tiếng Việt hoặc tiếng Nhật.<br>Biểu cảm chỉ là ước lượng. Nói “để sau” nếu bạn muốn robot ngừng gợi chuyện.</p>
-<footer>Không hiện hình camera. Ảnh được xử lý trên máy.<br>Đoạn giọng nói ngắn, mô tả biểu cảm và ngữ cảnh được gửi tới Gemini. Không ghi âm thành tệp hoặc lưu lịch sử lâu dài.</footer>
-</main><script type="module" src="./robot-face.mjs?v=14"></script><script type="module" src="./conversation.mjs?v=14"></script><script type="module" src="./camera.mjs?v=14"></script></body></html>
+<div id="calibration" hidden><span id="calibration-text"></span><progress max="5000" value="0"></progress></div>
+<div class="captions">
+<div class="speech"><svg><use href="#sound"/></svg><div><div id="your-message">Lời bạn nói sẽ hiện ở đây.</div><span id="user-state">Tiếng Việt hoặc tiếng Nhật</span></div></div>
+<div class="speech"><svg><use href="#sound"/></svg><div><div id="robot-message" lang="ja" aria-live="polite">こんにちは！元気ですか？</div><span id="companion-state">Xin chào! Bạn khỏe không?</span></div></div>
+</div>
+</section>
+<div class="controls">
+<div class="buttons"><button class="primary" id="camera-start" disabled><svg><use href="#cam"/></svg><span id="start-label">Đang khởi tạo…</span></button><button id="camera-stop" hidden disabled>Dừng trò chuyện</button><button id="voice-retry" hidden>Nói lại</button><button id="model-retry" hidden>Thử lại</button>
+<button id="replay"><svg><use href="#play"/></svg><span>Xem mô phỏng</span></button></div>
+<p id="camera-status" role="status">Đang tải bộ nhận diện khuôn mặt…</p>
+<p id="voice-status" role="status"></p>
+</div>
+<section id="demo" hidden aria-label="Số liệu trình diễn">
+<div class="demo-title"><h2>Số liệu phiên</h2><span id="source">Chưa có dữ liệu</span><button id="export" disabled><svg><use href="#down"/></svg>Xuất CSV</button></div>
+<div class="stats">
+<div>Biểu cảm<strong id="d-face">—</strong></div><div>FER+ cao nhất<strong id="d-score">—</strong></div>
+<div>Phản ứng<strong id="d-response">—</strong></div><div>Giữ trạng thái<strong id="d-duration">—</strong></div>
+<div>Tốc độ nhận diện<strong id="d-fps">—</strong></div><div>Độ trễ chuyển trạng thái<strong id="d-delay">—</strong></div>
+<div>Góc cổ Mimo · xoay / cúi / nghiêng<strong id="d-angle">—</strong></div><div>Số lần đổi trạng thái<strong id="d-count">—</strong></div>
+</div>
+<div class="history-title"><h3>Lịch sử biểu cảm</h3><span>60 giây gần nhất</span></div>
+<div id="timeline"></div><div id="legend"></div>
+<p>Độ trễ tính từ lúc xuất hiện dấu hiệu đến khi robot đổi trạng thái. Điểm FER+ là dự đoán của mô hình, không phải độ chính xác.</p>
+</section>
+<footer><svg><use href="#shield"/></svg>Hình ảnh chỉ được xử lý trên máy<span>·</span><span id="chat-provider">Giọng Nhật qua Gemini</span></footer>
+</main>
+<dialog id="guide"><button id="close-help" aria-label="Đóng">×</button><h2>Trò chuyện với Mimo</h2>
+<p><b>1. Bật camera và micro.</b> Nhìn thẳng, thả lỏng nét mặt khoảng 5 giây để Mimo làm quen. Nếu khung hình bị mất, tiến trình sẽ tạm dừng.</p>
+<p><b>2. Thử cười, nháy mắt hoặc trễ khóe môi.</b> Robot bên trái làm theo bạn. Mimo đáp lại qua ánh mắt, tư thế và đèn. Biểu cảm chỉ là ước lượng.</p>
+<p><b>3. Trả lời khi Mimo lắng nghe.</b> Nói tiếng Việt hoặc Nhật rồi ngừng khoảng một giây. Nói “để sau” để tạm dừng gợi chuyện.</p>
+<p><b>Trình diễn</b> mở bảng đo và xuất CSV. <b>Xem mô phỏng</b> chạy tình huống mẫu, không mở camera hoặc micro.</p>
+<p>Hình ảnh ở lại trên máy. Khi trò chuyện, đoạn âm thanh, mô tả nét mặt và ngữ cảnh được gửi tới Gemini. Dừng phiên hoặc rời trang để tắt camera và micro.</p>
+</dialog>
+<script type="module" src="robot-face.mjs"></script>
+<script type="module" src="conversation.mjs"></script>
+<script type="module" src="studio.mjs"></script>
+<script type="module" src="camera.mjs"></script>
+</body></html>

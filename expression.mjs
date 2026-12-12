@@ -38,7 +38,7 @@ const clamp=(n,min=-1,max=1)=>Math.max(min,Math.min(max,Number.isFinite(n)?n:0))
 export const OUTER_LIP=[61,40,37,0,267,270,291,321,314,17,84,91];
 export const INNER_LIP=[78,81,82,13,312,311,308,402,317,14,87,178];
 const GEOMETRY_KEYS=['faceGeometry','eyeGeometry','eyeAspectLeft','eyeAspectRight','mouthShift','mouthWidth','lipGap',...OUTER_LIP.flatMap((_,i)=>['outer'+i+'X','outer'+i+'Y']),...INNER_LIP.flatMap((_,i)=>['inner'+i+'X','inner'+i+'Y'])];
-export function neutralMotion(){return Object.fromEntries([...BLENDSHAPES,'roll','yaw','pitch',...GEOMETRY_KEYS].map(key=>[key,0]));}
+export function neutralMotion(){return Object.fromEntries([...BLENDSHAPES,'roll','yaw','pitch','positionX','positionY',...GEOMETRY_KEYS].map(key=>[key,0]));}
 export function extractMotion(categories,points,aspect=.75){
  const motion=neutralMotion();
  for(const {categoryName,score} of categories)if(BLENDSHAPES.includes(categoryName))motion[categoryName]=clamp(score,0,1);
@@ -46,6 +46,7 @@ export function extractMotion(categories,points,aspect=.75){
   const a={x:points[33].x,y:points[33].y*aspect},b={x:points[263].x,y:points[263].y*aspect},nose={x:points[1].x,y:points[1].y*aspect};
   const distance=Math.max(.04,Math.hypot(b.x-a.x,b.y-a.y));
   // Mirror the pose to match the camera preview. Pose is an approximate 2D cue.
+  motion.positionX=clamp(1-a.x-b.x);motion.positionY=clamp((a.y+b.y)/aspect-.85);
   motion.roll=clamp(-Math.atan2(b.y-a.y,b.x-a.x),-.65,.65);
   motion.yaw=clamp(-(nose.x-(a.x+b.x)/2)/distance*1.7,-.65,.65);
   motion.pitch=clamp(((nose.y-(a.y+b.y)/2)/distance-.4)*1.2,-.45,.45);

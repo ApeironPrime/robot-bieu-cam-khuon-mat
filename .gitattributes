@@ -3,4 +3,6 @@
 *.wasm binary
 *.task binary
 *.onnx binary
+*.woff2 binary
+vendor/three/*.mjs -whitespace
 vendor/emotion/*.mjs -whitespace

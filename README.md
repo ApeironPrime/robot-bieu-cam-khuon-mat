@@ -1,8 +1,46 @@
-# Hai robot — hội thoại tiếng Nhật bằng giọng nói
+# Mimo · Robot để bàn biểu thị trạng thái theo biểu cảm khuôn mặt
 
-- **Robot bên trái là bạn:** biểu diễn nét mặt lấy từ webcam; không hiện hình ảnh camera.
-- **Robot bên phải là người bạn:** chào và mở chuyện ngay khi bắt đầu; nếu biểu cảm có vẻ buồn/cười/căng thẳng/bất ngờ giữ ổn định, hỏi thăm bằng giọng Nhật qua Gemini. Miệng robot chuyển động theo âm thanh đang phát.
-- **Bạn trả lời bằng micro**, bằng tiếng Việt hoặc tiếng Nhật. Tự nhận lúc bắt đầu/ngừng nói, không có ô gõ chat. Gemini hiểu lời nói và robot bên phải nói tiếp bằng tiếng Nhật.
+Mô phỏng hai robot 3D trên trình duyệt. Robot bên trái biểu diễn từng chuyển động mắt, mày, môi và đầu. Mimo bên phải đáp lại bằng khuôn mặt OLED, đèn LED, khớp cổ ba trục và giọng Nhật tùy chọn.
+
+**[Hướng dẫn demo và đo lường](HUONG-DAN.md)** · **Xem mô phỏng** phát 12 tình huống mẫu ngoại tuyến. **Trình diễn** mở biểu đồ 60 giây, bảng đo và nút xuất CSV của phiên hiện tại. Không cần webcam để xem mẫu và không cần Gemini để điều khiển robot bằng nét mặt.
+
+## Nguyên lý hoạt động
+
+```mermaid
+flowchart LR
+  A[Webcam] --> B[MediaPipe]
+  B --> C[Điểm mốc và chuyển động]
+  B --> D[FER+ cục bộ]
+  C --> E[Hiệu chỉnh cá nhân]
+  D --> E
+  C --> L[Robot đại diện]
+  E --> F[Máy trạng thái]
+  F --> G[Tư thế, mắt, môi và đèn của Mimo]
+  F --> H[Biểu đồ và CSV]
+  F --> I[Điều phối hội thoại]
+  J[Micro] --> I
+  I --> K[Gemini và phát tiếng Nhật]
+  K --> G
+```
+
+Sau 5 giây mẫu hợp lệ, hệ thống lấy trung vị các chỉ số mặt, góc đầu, khóe môi và điểm buồn làm mốc trong phiên. Mỗi dấu hiệu cần tồn tại đủ lâu trước khi đổi trạng thái. Mất dấu mặt quá 420 ms đưa robot về chờ. Khi người dùng nói, hệ thống hạn chế nhầm khẩu hình với ngáp hoặc trễ môi.
+
+| Dấu hiệu | Mimo đáp lại | Giữ tối thiểu |
+|---|---|---:|
+| Thư giãn | Chú ý | 500 ms |
+| Cười | Cười cong mắt, gật đầu | 280 ms |
+| Nháy một mắt | Nháy mắt đáp lại | 110 ms |
+| Có vẻ buồn | Nghiêng đầu, nhướng mày, hạ khóe môi | 650 ms |
+| Ngạc nhiên | Mắt mở to, miệng chữ O | 230 ms |
+| Cau mày | Trấn an | 550 ms |
+| Có vẻ lo lắng | Động viên | 650 ms |
+| Nhăn mặt | Nghiêng đầu hỏi thăm | 600 ms |
+| Nghiêng đầu và nhìn sang bên hoặc lên trên | Chờ lắng nghe | 950 ms |
+| Chu môi | Chu môi đáp lại | 350 ms |
+| Dấu hiệu ngáp | Nhắc nghỉ ngơi | 1050 ms |
+| Nhắm hai mắt | Thư giãn | 850 ms |
+
+Các khoảng trên là ngưỡng lọc được đặt trước. Độ trễ đo thực tế phụ thuộc thiết bị. Bộ điều khiển giới hạn góc xoay, cúi và nghiêng lần lượt là ±0,55, ±0,32 và ±0,36 radian, cùng giới hạn tốc độ cho từng trục. Trình duyệt không hỗ trợ WebGL 2 sẽ dùng bản vẽ Canvas dự phòng. Phần điều khiển tư thế độc lập với giới hạn lượt nói của Gemini.
 
 ## Chạy
 
@@ -14,9 +52,9 @@ cd robot-bieu-cam-khuon-mat
 python chay_robot.py
 ```
 
-Trên Windows có thể nhấp đúp `MO-ROBOT-CAMERA.bat`. Sao chép `.env.example` thành `.env`, điền khóa Gemini của bạn rồi khởi động máy chủ. Khóa thật không có trong kho mã.
+Trên Windows có thể nhấp đúp `MO-ROBOT-CAMERA.bat`. Để bật hội thoại, sao chép `.env.example` thành `.env`, điền khóa Gemini của bạn rồi khởi động máy chủ. Khóa thật không có trong kho mã.
 
-Bấm **Bắt đầu trò chuyện**, cho phép **camera và micro**. Nhìn vào camera; thử giữ biểu cảm vài giây hoặc nói một câu. Khi robot bên phải nói xong, bạn nói đáp lại và ngừng khoảng một giây để kết thúc lượt. Có thể nói tiếng Việt; robot trả lời tiếng Nhật. Bấm **Dừng trò chuyện** để đóng cả camera và micro. Rời trang cũng tự dừng.
+Bấm **Bắt đầu trò chuyện**, cho phép **camera và micro**. Giữ nét mặt thư giãn khi hiệu chỉnh rồi thử đổi biểu cảm hoặc nói một câu sau lời chào. Khi robot bên phải nói xong, bạn nói đáp lại và ngừng khoảng một giây để kết thúc lượt. Có thể nói tiếng Việt; robot trả lời tiếng Nhật. Bấm **Dừng trò chuyện** để đóng cả camera và micro. Rời trang cũng tự dừng.
 
 Sau khi nói xong, robot tự bật lại chế độ nghe cho các lượt tiếp theo. Nếu bạn im lặng và camera vẫn thấy mặt, robot gợi tiếp theo ngữ cảnh sau khoảng 18 giây, rồi tối đa thêm một lần sau 30 giây. Bạn có thể nói tiếp bất cứ lúc nào khi robot đang nghe. Nói “để sau” hoặc “あとで” để dừng gợi chuyện trong 5 phút. Không hỏi liên tục khi bạn vắng mặt.
 
@@ -24,7 +62,7 @@ Giao diện giữ cả hai robot cạnh nhau; chữ dưới robot là phụ đ�
 
 ## Âm thanh và biểu cảm
 
-Nhận diện mặt chạy trên máy bằng MediaPipe Face Landmarker 0.10.21, kết hợp bộ phân loại nét mặt FER+ chạy bằng ONNX Runtime Web 1.20.1. FER+ nhận ảnh xám 64×64 của vùng mặt, phân loại 8 nhóm biểu cảm, làm mượt theo thời gian và chỉ dùng kết quả rõ ràng, còn mới. Các tệp mô hình và runtime đi kèm, không tải ảnh camera lên máy chủ. Nếu FER+ không tải được, ứng dụng thông báo và dùng tín hiệu chuyển động mặt dự phòng. Tín hiệu biểu cảm chỉ là ước lượng; robot không biết chắc tâm trạng thật. Cần giữ ổn định khoảng 4 giây cho nét mặt có vẻ buồn/căng thẳng, 2,5 giây cho cười và 1,8 giây cho bất ngờ. Có dung sai cho dao động biểu cảm ngắn, khoảng nghỉ và chống hỏi lặp. Nhãn dưới robot trái cho biết biểu cảm ước lượng để bạn kiểm tra; kết quả có thể sai khi thiếu sáng, mặt bị che hoặc diễn nét mặt quá nhẹ.
+Nhận diện mặt chạy trên máy bằng MediaPipe Face Landmarker 0.10.21, kết hợp bộ phân loại nét mặt FER+ chạy bằng ONNX Runtime Web 1.20.1. FER+ nhận ảnh xám 64×64 của vùng mặt, phân loại 8 nhóm biểu cảm, làm mượt theo thời gian và chỉ dùng kết quả rõ ràng, còn mới. Các tệp mô hình và runtime đi kèm, không tải ảnh camera lên máy chủ. Nếu FER+ không tải được, ứng dụng thông báo và dùng tín hiệu chuyển động mặt dự phòng. Tín hiệu biểu cảm chỉ là ước lượng; robot không biết chắc tâm trạng thật. Để mở câu hỏi bằng giọng nói, sau khi chuyển trạng thái cần giữ ổn định thêm khoảng 4 giây cho nét mặt có vẻ buồn/căng thẳng, 2,5 giây cho cười và 1,8 giây cho bất ngờ. Có dung sai cho dao động biểu cảm ngắn, khoảng nghỉ và chống hỏi lặp. Nhãn dưới robot trái cho biết biểu cảm ước lượng để bạn kiểm tra; kết quả có thể sai khi thiếu sáng, mặt bị che hoặc diễn nét mặt quá nhẹ.
 
 Micro dùng Web Audio với khử vọng/giảm nhiễu. Bộ phát hiện tiếng nói tạo đoạn WAV mono 16 kHz, tối đa 15 giây mỗi lượt; ngừng khoảng 1,1 giây thì gửi đoạn giọng nói tới Gemini để nhận nội dung và tạo phản hồi. Khi robot đang nói hoặc đang xử lý, ứng dụng không thu đoạn phản hồi mới để tránh tự nghe lại. Hội thoại theo lượt, chưa hỗ trợ ngắt lời robot giữa lúc nó nói.
 
@@ -39,6 +77,7 @@ Khóa chỉ có trong `.env` hoặc biến môi trường trên máy chủ; khô
 ## Kiểm tra
 
 ```sh
+node test-studio.mjs
 node test-emotion.mjs
 node test-audio.mjs
 node test-voice-conversation.mjs
@@ -51,7 +90,9 @@ Các kiểm tra này dùng dữ liệu mô phỏng, không gửi yêu cầu tớ
 
 ## Các tệp chính
 
-- `robot-camera.html`, `robot-face.mjs`: bố cục hai robot và hai bộ biểu cảm độc lập.
+- `robot-camera.html`, `studio.css`, `studio.mjs` điều phối giao diện, mô phỏng, biểu đồ và CSV.
+- `behavior.mjs` hiệu chỉnh cá nhân, kết hợp tín hiệu nhận diện, điều khiển FSM và giới hạn khớp cổ.
+- `model.mjs`, `robot-face.mjs`, `display.mjs` dựng mô hình Three.js, chuyển động và màn hình OLED.
 - `emotion.mjs`: phân loại nét mặt cục bộ với FER+, không gửi ảnh.
 - `camera.mjs`, `expression.mjs`: camera/micro, điểm mốc và biểu cảm của robot bên trái.
 - `conversation.mjs`: điều phối xem biểu cảm → hỏi bằng tiếng → nghe → trả lời, quản lý lượt nói và hủy khi dừng.
@@ -61,3 +102,5 @@ Các kiểm tra này dùng dữ liệu mô phỏng, không gửi yêu cầu tớ
 - `server_http.py`, `chay_robot.py`: API và máy chủ cục bộ.
 
 Thư viện bên thứ ba: xem `vendor/LICENSE.txt`, `vendor/MEDIAPIPE-README.md` và `vendor/SOURCES.json` và `vendor/emotion/SOURCES.md`.
+
+Three.js 0.169.0 từ npm (MIT, `vendor/three/LICENSE`), gồm bản module và RoundedBoxGeometry với đường dẫn import cục bộ. Manrope 5.3.2 từ @fontsource-variable/manrope (SIL OFL 1.1, `vendor/manrope/LICENSE`). Các tài nguyên đồ họa và chữ đều tải tại máy.

@@ -29,10 +29,10 @@ export const CHECK_INS={
 };
 export class Companion{
  constructor(){this.candidate=null;this.since=null;this.lastMatch=null;this.lastSample=null;this.nextPrompt=0;this.pending=false;this.latched=null;this.neutralSince=null;this.lastByCue=new Map();}
- observe(m,now,emotion=null){
+ observe(m,now,emotion=null,state=undefined){
   const gap=this.lastSample!==null&&now-this.lastSample>1500;this.lastSample=now;
   if(!m||gap){this.candidate=null;this.since=null;this.neutralSince=null;if(!m)return null;}
-  const cue=expressionCue(m,emotion);
+  const cue=state===undefined?expressionCue(m,emotion):({fear:'tenseLike',discomfort:'tenseLike',yawn:'eyesClosed'}[state]||(Object.hasOwn(CHECK_INS,state)?state:null));
   if(!cue){
    if(this.lastMatch===null||now-this.lastMatch>600){this.candidate=null;this.since=null;}
    if(this.neutralSince===null)this.neutralSince=now;
@@ -45,14 +45,14 @@ export class Companion{
   if(this.pending||now<this.nextPrompt||this.latched===cue||now-this.since<CHECK_INS[cue].hold)return null;
   const last=this.lastByCue.get(cue);
   if(last!==undefined&&now-last<90000)return null;
-  this.pending=true;this.latched=cue;this.nextPrompt=now+30000;this.lastByCue.set(cue,now);
+  this.pending=true;this.latched=cue;this.nextPrompt=now+15000;this.lastByCue.set(cue,now);
   return {cue,text:CHECK_INS[cue].text};
  }
  complete(){this.pending=false;}
  reply(text,now){
   const message=String(text).trim().slice(0,500);if(!message)return null;
   const normalized=message.normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/[đĐ]/g,'d').toLowerCase();
-  this.pending=false;this.candidate=null;this.since=null;this.nextPrompt=Math.max(this.nextPrompt,now+60000);
+  this.pending=false;this.candidate=null;this.since=null;this.nextPrompt=Math.max(this.nextPrompt,now+12000);
   this.lastReplyIntent='share';
   if(/de sau|khong muon|dung hoi|khong hoi|de minh yen/.test(normalized)||/あとで|後で|今は話したくない|聞かないで|やめて/.test(message)){
    this.lastReplyIntent='defer';
