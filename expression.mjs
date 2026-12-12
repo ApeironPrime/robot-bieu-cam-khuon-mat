@@ -37,7 +37,7 @@ export const BLENDSHAPES = ['browDownLeft','browDownRight','browInnerUp','browOu
 const clamp=(n,min=-1,max=1)=>Math.max(min,Math.min(max,Number.isFinite(n)?n:0));
 export const OUTER_LIP=[61,40,37,0,267,270,291,321,314,17,84,91];
 export const INNER_LIP=[78,81,82,13,312,311,308,402,317,14,87,178];
-const GEOMETRY_KEYS=['faceGeometry','eyeGeometry','eyeAspectLeft','eyeAspectRight','mouthShift','mouthWidth','lipGap',...OUTER_LIP.flatMap((_,i)=>['outer'+i+'X','outer'+i+'Y']),...INNER_LIP.flatMap((_,i)=>['inner'+i+'X','inner'+i+'Y'])];
+const GEOMETRY_KEYS=['browHeightLeft','browHeightRight','innerHeightLeft','innerHeightRight','irisXLeft','irisXRight','irisYLeft','irisYRight','irisGeometry','browGeometry','faceGeometry','eyeGeometry','eyeAspectLeft','eyeAspectRight','mouthShift','mouthWidth','lipGap',...OUTER_LIP.flatMap((_,i)=>['outer'+i+'X','outer'+i+'Y']),...INNER_LIP.flatMap((_,i)=>['inner'+i+'X','inner'+i+'Y'])];
 export function neutralMotion(){return Object.fromEntries([...BLENDSHAPES,'roll','yaw','pitch','positionX','positionY',...GEOMETRY_KEYS].map(key=>[key,0]));}
 export function extractMotion(categories,points,aspect=.75){
  const motion=neutralMotion();
@@ -67,6 +67,23 @@ export function extractMotion(categories,points,aspect=.75){
   }
   if([362,385,387,263,373,380,33,160,158,133,153,144].every(i=>points[i])&&length(362,263)>.015&&length(33,133)>.015){
    motion.eyeGeometry=1;
+   // Compare each brow and iris with its own eye axis. Global roll and translation
+   // cancel out, and the sign of the horizontal coordinate matches the mirror.
+   const project=(a,b)=>({x:((a.x-b.x)*ex+(a.y-b.y)*ey)/distance,y:((a.y-b.y)*ex-(a.x-b.x)*ey)/distance});
+   for(const [side,i,j,arch,inside,iris] of [['Left',362,263,334,336,473],['Right',33,133,105,107,468]]){
+    const start=p(i),end=p(j),mid={x:(start.x+end.x)/2,y:(start.y+end.y)/2};
+    if(points[334]&&points[336]&&points[105]&&points[107]){
+     motion.browGeometry=1;
+     motion['browHeight'+side]=clamp(-project(p(arch),mid).y,0,.65);
+     motion['innerHeight'+side]=clamp(-project(p(inside),mid).y,0,.65);
+    }
+    if(points[473]&&points[468]){
+     const delta=project(p(iris),mid),width=length(i,j)/distance;
+     motion.irisGeometry=1;
+     motion['irisX'+side]=clamp(-delta.x/width,-.45,.45);
+     motion['irisY'+side]=clamp(delta.y/width,-.35,.35);
+    }
+   }
    motion.eyeAspectLeft=clamp((length(385,380)+length(387,373))/(2*length(362,263)),0,.65);
    motion.eyeAspectRight=clamp((length(160,144)+length(158,153))/(2*length(33,133)),0,.65);
   }
@@ -84,7 +101,7 @@ export class FaceMotionFilter{
   const dt=this.lastUpdate===null?80:clamp(now-this.lastUpdate,1,180);
   const first=this.lastFace===null;
   for(const key of Object.keys(this.motion)){
-   const tau=key.startsWith('eyeBlink')||key.startsWith('eyeAspect')?22:key.startsWith('inner')||key.startsWith('outer')||key==='lipGap'?32:['roll','yaw','pitch'].includes(key)?90:55;
+   const tau=key.startsWith('eyeBlink')||key.startsWith('eyeAspect')?18:key.startsWith('iris')?38:key.startsWith('inner')||key.startsWith('outer')||key==='lipGap'?32:['roll','yaw','pitch'].includes(key)?90:55;
    const alpha=first?1:1-Math.exp(-dt/tau);
    this.motion[key]+=(raw[key]-this.motion[key])*alpha;
   }

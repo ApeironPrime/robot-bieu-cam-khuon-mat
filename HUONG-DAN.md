@@ -5,7 +5,7 @@
 ## Chạy thử
 
 1. Mở `MO-ROBOT-CAMERA.bat` trên Windows. Khi cửa sổ máy chủ mở, giữ cửa sổ đó trong lúc dùng ứng dụng.
-2. Chọn **Xem mô phỏng** để chạy 12 tình huống mẫu không cần camera, micro hoặc API. Bấm **Trình diễn** để mở bảng đo. Bấm **Dừng mô phỏng** khi xem xong.
+2. Chọn **Xem mô phỏng** để chạy 24 tình huống mẫu không cần camera, micro hoặc API. Bấm **Trình diễn** để mở bảng đo. Bấm **Dừng mô phỏng** khi xem xong.
 3. Chọn **Bắt đầu trò chuyện**, cho phép camera và micro. Nếu chưa cấu hình Gemini, nút **Bật camera** cho phép dùng riêng phần biểu cảm.
 4. Nhìn thẳng, giữ mặt thư giãn đến khi thanh hiệu chỉnh đầy. Cần khoảng 5 giây có mặt hợp lệ. Mỉm cười rõ, nhắm mắt hoặc quay đầu nhiều sẽ tạm dừng quá trình. Bắt đầu lại phiên để hiệu chỉnh cho người khác.
 5. Nói tiếng Việt hoặc tiếng Nhật khi Mimo đang nghe. Dừng khoảng một giây để gửi một lượt. Miệng Mimo chuyển động theo tiếng Nhật phát ra. Nói “để sau” để tạm ngừng gợi chuyện. Dừng phiên hoặc rời trang khi xong.
@@ -20,6 +20,13 @@
 | Trả lời rồi chuyển sang cười | Robot đổi nét mặt cả trong lúc hội thoại. Miệng ưu tiên khớp âm thanh khi Mimo nói. |
 | Ra khỏi vùng camera rồi quay lại | Sau khoảng 0,42 giây mất dấu, Mimo chuyển sang chờ. Khi thấy mặt trở lại, hệ thống tiếp tục theo dõi. |
 | Dừng và xuất CSV | Kiểm tra nhãn, điểm FER+, độ trễ, góc cổ và số lần chuyển trạng thái. Xuất trước khi mở phiên mới. |
+
+## Thử biểu cảm kết hợp
+
+- Khi hiệu chỉnh, nhìn thẳng, giữ trán và môi thả lỏng. Nếu vừa đổi tư thế ngồi hoặc chuyển người, dừng phiên rồi bắt đầu lại.
+- Cười nhẹ rồi tăng dần, sau đó cười lệch một bên và nháy mắt. Thử nhướng riêng một chân mày, phồng má, cuộn môi, mím môi rồi tròn môi. Khi thử chuyển động môi, ngừng nói để khẩu hình trò chuyện không gây nhầm lẫn.
+- Bảng **Trình diễn → Chuyển động đồng thời** hiển thị tối đa sáu nét mạnh nhất. Độ dài vạch biểu thị cường độ tương đối sau hiệu chỉnh. Robot bên trái vẽ từng nét. Mimo bên phải phản ứng theo trạng thái chính và kết hợp thêm một số cử động tương ứng.
+- CSV có thêm cột `features` chứa các cử động và cường độ, `blinkL`, `blinkR`, `smileL`, `smileR` ghi mức nhắm mắt và cười từng bên trên thang 0–100. Các mức này không phải xác suất cảm xúc.
 
 ## Đọc kết quả
 

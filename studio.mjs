@@ -64,7 +64,7 @@ function read(motion,emotion,now){
  const best=emotion?Object.entries(emotion).sort((a,b)=>b[1]-a[1])[0]:null;
  if(now-lastLog>=250||previous!==f.state){
   const angles=pose?[pose.yaw,pose.pitch,pose.roll].map(v=>Math.round(v*180/Math.PI*10)/10):[];
-  records.push({type:mode,ms:Math.round(now-start),state:f.state,label,response,model:best?.[0]||'',score:best?Number(best[1].toFixed(4)):null,hold:Math.round(f.held),fps,delay:f.latency===null?null:Math.round(f.latency),yaw:angles[0],pitch:angles[1],roll:angles[2],changes:Math.max(0,f.count-1)});
+  records.push({type:mode,ms:Math.round(now-start),state:f.state,label,response,model:best?.[0]||'',score:best?Number(best[1].toFixed(4)):null,hold:Math.round(f.held),fps,delay:f.latency===null?null:Math.round(f.latency),yaw:angles[0],pitch:angles[1],roll:angles[2],changes:Math.max(0,f.count-1),features:f.details.map(d=>d.label+' '+d.level).join(' | '),blinkL:motion?Math.round(f.motion.eyeBlinkLeft*100):null,blinkR:motion?Math.round(f.motion.eyeBlinkRight*100):null,smileL:motion?Math.round(f.motion.mouthSmileLeft*100):null,smileR:motion?Math.round(f.motion.mouthSmileRight*100):null});
   lastLog=now;$('#export').disabled=false;
  }
  if(!$('#demo').hidden&&(now-prevDraw>=220||previous!==f.state)){drawStats(now);prevDraw=now;}
@@ -74,6 +74,14 @@ function drawStats(now){
  const r=records.at(-1);if(!r)return;
  const values={face:r.label,response:r.response,score:r.model?modelNames[r.model]+' '+Math.round(r.score*100)+'%':'—',duration:(r.hold/1000).toFixed(1)+' s',fps:r.fps===null?'—':r.fps+' FPS',delay:r.delay===null?'—':r.delay+' ms',angle:r.yaw==null?'—':[r.yaw,r.pitch,r.roll].map(v=>v.toFixed(1)+'°').join(' / '),count:String(r.changes)};
  for(const [k,v] of Object.entries(values))set('#d-'+k,v);
+ const details=$('#details');details.replaceChildren();
+ if(!r.features)details.textContent=r.state==='calibrate'?'Đang lấy mốc khuôn mặt…':'Chưa có chuyển động rõ';
+ else for(const part of r.features.split(' | ').slice(0,6)){
+  const split=part.lastIndexOf(' '),level=Number(part.slice(split+1));
+  const chip=document.createElement('span');
+  chip.textContent=part.slice(0,split);chip.style.setProperty('--level',level+'%');
+  chip.title='Cường độ tương đối '+level+'/100';details.append(chip);
+ }
  const line=$('#timeline'),legend=$('#legend');line.replaceChildren();legend.replaceChildren();
  const counts=new Map();
  for(const [i,event] of events.entries()){
@@ -111,8 +119,20 @@ $('#export').onclick=()=>{
 // Feed synthetic movements through the same classifier, debounce and actuators.
 const scenes=[
  ['neutral',{},'こんにちは！'],
+ ['softSmile',{mouthSmileLeft:.28,mouthSmileRight:.25,cheekSquintLeft:.16,cheekSquintRight:.16},'ふふっ、いいね。'],
+ ['halfSmile',{mouthSmileLeft:.82,mouthSmileRight:.12,browOuterUpRight:.72,mouthDimpleLeft:.65,roll:-.12},'その笑顔、いいね。'],
+ ['wink',{eyeBlinkLeft:1,mouthSmileLeft:.86,mouthSmileRight:.32,browOuterUpRight:.8,roll:-.18},'ウインク、上手だね！'],
+ ['puff',{cheekPuff:.99,mouthPressLeft:.68,mouthPressRight:.69,eyeWideLeft:.32,eyeWideRight:.37},'ぷくっとしたね。'],
+ ['oneBrow',{browOuterUpLeft:.95,browDownRight:.28,eyeSquintRight:.46,roll:.11},'どうしたの？'],
+ ['raised',{browOuterUpLeft:.84,browOuterUpRight:.86,browInnerUp:.65,eyeWideLeft:.2,eyeWideRight:.19},'気になるの？'],
+ ['wide',{eyeWideLeft:.88,eyeWideRight:.86,eyeLookOutLeft:.34,eyeLookInRight:.36},'何か見つけた？'],
+ ['squint',{eyeSquintLeft:.85,eyeSquintRight:.76,cheekSquintLeft:.43,cheekSquintRight:.37,browDownLeft:.41,browDownRight:.44},'よく見てみよう。'],
+ ['pressed',{mouthPressLeft:.9,mouthPressRight:.83,browDownLeft:.19,browDownRight:.21},'ゆっくりでいいよ。'],
+ ['rolled',{mouthRollLower:.88,mouthRollUpper:.58,browOuterUpLeft:.22,browOuterUpRight:.22},'待っているね。'],
+ ['funnel',{mouthFunnel:.91,jawOpen:.32,eyeWideLeft:.2,eyeWideRight:.2},'おおっ！'],
+ ['sideMouth',{mouthRight:.82,jawRight:.38,browOuterUpLeft:.24,roll:-.08},'まねできたかな？'],
  ['smiling',{mouthSmileLeft:.9,mouthSmileRight:.89,eyeSquintLeft:.52,eyeSquintRight:.54,roll:.12},'いい笑顔だね！'],
- ['wink',{eyeBlinkLeft:1,mouthSmileLeft:.25,mouthSmileRight:.21,roll:-.18},'ウインク、上手だね！'],
+ ['laughing',{mouthSmileLeft:.99,mouthSmileRight:.97,eyeSquintLeft:.82,eyeSquintRight:.86,cheekSquintLeft:.68,cheekSquintRight:.7,jawOpen:.63,pitch:-.12},'楽しいね！'],
  ['sadLike',{mouthFrownLeft:.9,mouthFrownRight:.87,browInnerUp:.91,pitch:.13},'何かあったの？'],
  ['surprised',{jawOpen:.72,eyeWideLeft:.87,eyeWideRight:.87,browInnerUp:.7,pitch:-.12},'びっくりしたね！'],
  ['tenseLike',{browDownLeft:.95,browDownRight:.92,mouthPressLeft:.8,mouthPressRight:.8,mouthFrownLeft:.24,mouthFrownRight:.24},'ゆっくり話してね。'],
@@ -134,9 +154,14 @@ $('#replay').onclick=()=>{
  reset('sim');$('#camera-start').hidden=true;set('#replay span','Dừng mô phỏng');
  set('#camera-status','Đang phát tình huống mẫu · Camera và micro đều tắt.');set('#voice-status','');
  const step=()=>{
-  const now=performance.now(),index=Math.floor((now-start)/3200)%scenes.length;
-  const m={...neutralMotion(),...scenes[index][1],yaw:.14*Math.sin((now-start)/1600)};
-  if(scenes[index][0]==='wink'&&(now-start)%3200>650)m.eyeBlinkLeft=0;
+  const now=performance.now(),elapsed=now-start,span=2400,index=Math.floor(elapsed/span)%scenes.length;
+  const [key,patch]=scenes[index],phase=elapsed%span;
+  const m=neutralMotion();
+  const gain=Math.min(1,.5+phase/760,.5+(span-phase)/640);
+  for(const [name,value] of Object.entries(patch))m[name]=value*gain;
+  m.yaw=.14*Math.sin(elapsed/1600);
+  if(key==='wink')m.eyeBlinkLeft=phase<680?1:0;
+  if(key==='laughing')m.jawOpen+=.13*Math.sin(phase/85);
   read(m,null,now);
  };
  step();nextReplay=setInterval(step,60);

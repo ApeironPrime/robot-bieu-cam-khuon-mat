@@ -62,9 +62,9 @@ console.log('PASS camera to studio including calibration, exactly one voice sess
 
 const beforeReplay=requests.length,offset=frames.length;
 el('#replay').onclick();
-for(let i=0;i<650;i++){now+=60;replayStep();}
+for(let i=0;i<1000;i++){now+=60;replayStep();}
 const seen=new Set(frames.slice(offset).map(f=>f.state));
 for(const key of Object.keys(STATES).filter(k=>!['idle','away','calibrate'].includes(k)))assert(seen.has(key),key);
 assert.equal(requests.length,beforeReplay);assert(frames.slice(offset).every(f=>f.simulation&&!f.emotion));
 el('#replay').onclick();assert.equal(replayStep,null);
-console.log('PASS all 12 scenarios through the live state machine, without opening camera or fabricating FER+ estimates.');
+console.log('PASS all 24 scenarios through the live state machine, without opening camera or fabricating FER+ estimates.');

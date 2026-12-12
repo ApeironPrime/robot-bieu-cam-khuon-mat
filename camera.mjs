@@ -24,7 +24,7 @@ function stopCamera(message='Bắt đầu để hai robot nhận biểu cảm v�
 function loop(now){
  if(!active)return;
  try{
-  if(video.readyState>=2&&video.currentTime!==lastTime&&now-lastInfer>=50){
+  if(video.readyState>=2&&video.currentTime!==lastTime&&now-lastInfer>=38){
    lastTime=video.currentTime;lastInfer=now;
    const result=model.detectForVideo(video,now);
    const points=result.faceLandmarks?.[0];
@@ -37,7 +37,11 @@ function loop(now){
    window.dispatchEvent(new CustomEvent('robot:sample',{detail:{motion:raw?value.motion:null,emotion,now}}));
    if(now-lastUI>240){
     lastUI=now;
-    say(value.face?(emotionReady?'':'Đang dùng các điểm mốc trên mặt vì FER+ chưa sẵn sàng.'):'Đưa khuôn mặt vào giữa khung hình, ở nơi đủ sáng.');
+    const span=points?Math.abs(points[263].x-points[33].x)*video.videoWidth:0;
+    if(!value.face)say('Đưa khuôn mặt vào giữa khung hình, ở nơi đủ sáng.');
+    else if(raw&&span<62)say('Ghé gần camera hơn để Mimo thấy rõ mắt và khóe môi.');
+    else if(raw&&Math.abs(raw.yaw)>.49)say('Quay nhẹ về phía camera để cả hai bên mặt đều rõ.');
+    else say(emotionReady?'':'Đang dùng các điểm mốc trên mặt vì FER+ chưa sẵn sàng.');
    }
   }
  }catch(e){stopCamera('Nhận diện bị gián đoạn. Bạn có thể bật camera để thử lại.');console.error(e);return;}
@@ -50,7 +54,7 @@ start.addEventListener('click',async()=>{
  let acquired=null;
  try{
   if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error('Hãy đóng trang này rồi chạy MO-ROBOT-CAMERA.bat để mở qua localhost.');
-  const videoOptions={facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:30,max:30}};
+  const videoOptions={facingMode:'user',width:{ideal:960},height:{ideal:720},frameRate:{ideal:30,max:30}};
   try{acquired=await navigator.mediaDevices.getUserMedia({audio:voiceEnabled?{echoCancellation:true,noiseSuppression:true,autoGainControl:true}:false,video:videoOptions});}
   catch(error){
    if(ticket!==run||!voiceEnabled||!['NotAllowedError','NotFoundError','NotReadableError'].includes(error.name))throw error;

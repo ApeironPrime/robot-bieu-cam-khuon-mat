@@ -41,13 +41,16 @@ function mount(canvas,assistant,model){
    pose.pitch+=Math.min(.07,Math.max(-.07,(frame.motion.positionY||0)*.13));
   }
   servo(motion,pose,dt);
-  const alpha=1-Math.exp(-dt/(assistant?68:28));
-  for(const key of keys)motion[key]+=((target[key]||0)-motion[key])*alpha;
+  const alpha=1-Math.exp(-dt/(assistant?62:23));
+  for(const key of keys){
+   const response=!assistant&&key.startsWith('eyeBlink')?1-Math.exp(-dt/11):alpha;
+   motion[key]+=((pose[key]||0)-motion[key])*response;
+  }
   const blink=(assistant||!frame.motion)&&!reducedMotion?Math.max(0,1-Math.abs((now+(assistant?700:0))%4700-4460)/108):0;
   const tint=assistant?STATES[frame.state][2]:color;
-  display.paint(motion,color,blink,assistant,assistant&&frame.state==='smiling');
+  display.paint(motion,color,blink,assistant,assistant&&frame.state==='laughing');
   render(motion,tint);
-  const next=STATES[frame.state][assistant?1:0];
+  const next=STATES[frame.state][assistant?1:0]+(!assistant&&frame.details?.length?' · '+frame.details.slice(0,4).map(s=>s.label).join(', '):'');
   if(next!==label){label=next;canvas.setAttribute('aria-label',(assistant?'Mimo · ':'Bạn · ')+next);}
   if(assistant)window.dispatchEvent(new CustomEvent('robot:pose',{detail:{yaw:motion.yaw,pitch:motion.pitch,roll:motion.roll}}));
  };

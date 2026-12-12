@@ -51,3 +51,5 @@ dialog{color:white;background:#131f30;padding:30px;border-radius:22px;max-width:
  .demo-title{justify-content:space-between}.demo-title #source{order:3;width:100%}.stats{margin:12px 0}
  .connection{gap:5px}.history-title{flex-wrap:wrap}
 }
+#details{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:2px 0 20px;color:var(--muted);font-size:13px;min-height:34px}
+#demo #details span{display:inline-block;color:#dcf8fa;font-size:12px;font-weight:650;background:linear-gradient(to right,#64dfeb var(--level),#304555 var(--level)) left bottom/100% 3px no-repeat,#192c3c;border-radius:7px;padding:6px 10px 8px}

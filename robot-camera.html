@@ -59,6 +59,8 @@
 <div>Tốc độ nhận diện<strong id="d-fps">—</strong></div><div>Độ trễ chuyển trạng thái<strong id="d-delay">—</strong></div>
 <div>Góc cổ Mimo · xoay / cúi / nghiêng<strong id="d-angle">—</strong></div><div>Số lần đổi trạng thái<strong id="d-count">—</strong></div>
 </div>
+<div class="history-title"><h3>Chuyển động đồng thời</h3><span>Cường độ tương đối</span></div>
+<div id="details">Chưa có chuyển động rõ</div>
 <div class="history-title"><h3>Lịch sử biểu cảm</h3><span>60 giây gần nhất</span></div>
 <div id="timeline"></div><div id="legend"></div>
 <p>Độ trễ tính từ lúc xuất hiện dấu hiệu đến khi robot đổi trạng thái. Điểm FER+ là dự đoán của mô hình, không phải độ chính xác.</p>
@@ -67,9 +69,9 @@
 </main>
 <dialog id="guide"><button id="close-help" aria-label="Đóng">×</button><h2>Trò chuyện với Mimo</h2>
 <p><b>1. Bật camera và micro.</b> Nhìn thẳng, thả lỏng nét mặt khoảng 5 giây để Mimo làm quen. Nếu khung hình bị mất, tiến trình sẽ tạm dừng.</p>
-<p><b>2. Thử cười, nháy mắt hoặc trễ khóe môi.</b> Robot bên trái làm theo bạn. Mimo đáp lại qua ánh mắt, tư thế và đèn. Biểu cảm chỉ là ước lượng.</p>
+<p><b>2. Thử cười lệch, nhướng một mày rồi nháy mắt.</b> Robot bên trái làm theo bạn. Mimo đáp lại qua ánh mắt, tư thế và đèn. Biểu cảm chỉ là ước lượng.</p>
 <p><b>3. Trả lời khi Mimo lắng nghe.</b> Nói tiếng Việt hoặc Nhật rồi ngừng khoảng một giây. Nói “để sau” để tạm dừng gợi chuyện.</p>
-<p><b>Trình diễn</b> mở bảng đo và xuất CSV. <b>Xem mô phỏng</b> chạy tình huống mẫu, không mở camera hoặc micro.</p>
+<p><b>Trình diễn</b> hiển thị từng chuyển động cùng lúc. Vạch màu càng dài, cử động càng rõ so với lúc thả lỏng. Bạn có thể xuất CSV. <b>Xem mô phỏng</b> chạy tình huống mẫu, không mở camera hoặc micro.</p>
 <p>Hình ảnh ở lại trên máy. Khi trò chuyện, đoạn âm thanh, mô tả nét mặt và ngữ cảnh được gửi tới Gemini. Dừng phiên hoặc rời trang để tắt camera và micro.</p>
 </dialog>
 <script type="module" src="robot-face.mjs"></script>

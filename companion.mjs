@@ -32,7 +32,7 @@ export class Companion{
  observe(m,now,emotion=null,state=undefined){
   const gap=this.lastSample!==null&&now-this.lastSample>1500;this.lastSample=now;
   if(!m||gap){this.candidate=null;this.since=null;this.neutralSince=null;if(!m)return null;}
-  const cue=state===undefined?expressionCue(m,emotion):({fear:'tenseLike',discomfort:'tenseLike',yawn:'eyesClosed'}[state]||(Object.hasOwn(CHECK_INS,state)?state:null));
+  const cue=state===undefined?expressionCue(m,emotion):({fear:'tenseLike',discomfort:'tenseLike',yawn:'eyesClosed',laughing:'smiling',softSmile:'smiling',halfSmile:'smiling'}[state]||(Object.hasOwn(CHECK_INS,state)?state:null));
   if(!cue){
    if(this.lastMatch===null||now-this.lastMatch>600){this.candidate=null;this.since=null;}
    if(this.neutralSince===null)this.neutralSince=now;

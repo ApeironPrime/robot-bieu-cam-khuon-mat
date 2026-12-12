@@ -2,7 +2,7 @@
 
 Mô phỏng hai robot 3D trên trình duyệt. Robot bên trái biểu diễn từng chuyển động mắt, mày, môi và đầu. Mimo bên phải đáp lại bằng khuôn mặt OLED, đèn LED, khớp cổ ba trục và giọng Nhật tùy chọn.
 
-**[Hướng dẫn demo và đo lường](HUONG-DAN.md)** · **Xem mô phỏng** phát 12 tình huống mẫu ngoại tuyến. **Trình diễn** mở biểu đồ 60 giây, bảng đo và nút xuất CSV của phiên hiện tại. Không cần webcam để xem mẫu và không cần Gemini để điều khiển robot bằng nét mặt.
+**[Hướng dẫn demo và đo lường](HUONG-DAN.md)** · **Xem mô phỏng** phát 24 tình huống mẫu ngoại tuyến. **Trình diễn** mở biểu đồ 60 giây, bảng đo và nút xuất CSV của phiên hiện tại. Không cần webcam để xem mẫu và không cần Gemini để điều khiển robot bằng nét mặt.
 
 ## Nguyên lý hoạt động
 
@@ -28,7 +28,19 @@ Sau 5 giây mẫu hợp lệ, hệ thống lấy trung vị các chỉ số mặ
 | Dấu hiệu | Mimo đáp lại | Giữ tối thiểu |
 |---|---|---:|
 | Thư giãn | Chú ý | 500 ms |
-| Cười | Cười cong mắt, gật đầu | 280 ms |
+| Cười nhẹ | Mỉm cười theo cường độ | 240 ms |
+| Cười lệch | Đáp lại bằng một bên khóe môi | 230 ms |
+| Cười | Cười, gật đầu | 280 ms |
+| Cười lớn | Mắt cong, hàm mở theo cường độ | 220 ms |
+| Phồng má | Phồng má đáp lại | 240 ms |
+| Mím môi | Chú tâm | 320 ms |
+| Cuộn môi | Đợi bạn nói | 330 ms |
+| Tròn môi | Tròn môi theo | 240 ms |
+| Lệch miệng | Dịch khóe miệng và nghiêng đầu | 300 ms |
+| Nhướng mày | Tò mò | 200 ms |
+| Nhướng một mày | Nghiêng đầu và nhướng mày đối diện | 210 ms |
+| Nheo mắt | Nhìn kỹ | 310 ms |
+| Mở to mắt | Chú ý hơn | 190 ms |
 | Nháy một mắt | Nháy mắt đáp lại | 110 ms |
 | Có vẻ buồn | Nghiêng đầu, nhướng mày, hạ khóe môi | 650 ms |
 | Ngạc nhiên | Mắt mở to, miệng chữ O | 230 ms |
@@ -39,6 +51,8 @@ Sau 5 giây mẫu hợp lệ, hệ thống lấy trung vị các chỉ số mặ
 | Chu môi | Chu môi đáp lại | 350 ms |
 | Dấu hiệu ngáp | Nhắc nghỉ ngơi | 1050 ms |
 | Nhắm hai mắt | Thư giãn | 850 ms |
+
+Hệ thống dùng một trạng thái chính để chọn phản ứng và nhiều kênh chuyển động liên tục để vẽ. Dù trạng thái chính là nháy mắt, nụ cười lệch, độ nâng mày và góc đầu vẫn thể hiện riêng. Các chuyển động quanh mắt dùng trục nối hai mắt làm mốc để giảm ảnh hưởng của độ nghiêng. Bộ hiệu chỉnh tính trung vị và độ lệch tuyệt đối trung vị của từng tín hiệu, chỉ giữ trong phiên. Mặt robot kết hợp 12 điểm viền môi ngoài và 12 điểm viền trong, độ mở hàm, độ ép môi và dịch chuyển hai bên. Nhãn chuyển động là mô tả cử chỉ quan sát được, không phải 24 cảm xúc độc lập hay kết quả đo độ chính xác.
 
 Các khoảng trên là ngưỡng lọc được đặt trước. Độ trễ đo thực tế phụ thuộc thiết bị. Bộ điều khiển giới hạn góc xoay, cúi và nghiêng lần lượt là ±0,55, ±0,32 và ±0,36 radian, cùng giới hạn tốc độ cho từng trục. Trình duyệt không hỗ trợ WebGL 2 sẽ dùng bản vẽ Canvas dự phòng. Phần điều khiển tư thế độc lập với giới hạn lượt nói của Gemini.
 
@@ -77,6 +91,7 @@ Khóa chỉ có trong `.env` hoặc biến môi trường trên máy chủ; khô
 ## Kiểm tra
 
 ```sh
+node test-facial-detail.mjs
 node test-studio.mjs
 node test-emotion.mjs
 node test-audio.mjs

@@ -1,3 +1,68 @@
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const mean=(m,key)=>(m[key+'Left']+m[key+'Right'])/2;
+function mouth(c,m,color,curve){
+ const smile=mean(m,'mouthSmile'),press=mean(m,'mouthPress'),frown=mean(m,'mouthFrown');
+ const curl=Math.max(m.mouthRollLower,m.mouthRollUpper),purse=Math.max(m.mouthPucker,m.mouthFunnel*.78);
+ const shift=clamp(m.mouthLeft-m.mouthRight+.63*(m.jawLeft-m.jawRight),-1,1);
+ const x=320+clamp(m.mouthShift*180-shift*47,-74,74),y=282+11*(m.mouthShrugUpper-m.mouthShrugLower);
+ const gap=clamp(Math.max(m.jawOpen,m.lipGap*2.7)-.4*press-.28*curl);
+ const width=clamp(50+smile*25+mean(m,'mouthStretch')*38-purse*32-press*7-curl*16,16,110);
+ const open=clamp((gap-.05)*61+14*m.mouthFunnel+11*m.mouthPucker,0,57);
+ const geom=m.faceGeometry>.65&&m.mouthWidth>.08;
+ const centerY=clamp(4+smile*30-frown*34+9*(m.mouthLowerDownLeft+m.mouthLowerDownRight),-34,35);
+ const lift=side=>-m['mouthSmile'+side]*32+m['mouthFrown'+side]*36-m['mouthDimple'+side]*13-m['noseSneer'+side]*10;
+ // The first lip index is the user's right corner (mirrored on the display).
+ // Mix both 12-point contours with the rig so motion stays visible at small sizes.
+ const contour=(outer=false)=>{
+  const pts=[];
+  for(let i=0;i<12;i++){
+   const a=i*Math.PI/6,u=Math.cos(a),v=Math.sin(a),side=u>0?'Right':'Left';
+   const edge=Math.abs(u)**1.8;
+   let dx=u*(width+(outer?5:0));
+   let dy=lift(side)*edge+centerY*(1-edge)-v*(open+(outer?7:0));
+   dy-=Math.max(0,v)*m['mouthUpperUp'+side]*16;
+   dy+=Math.max(0,-v)*m['mouthLowerDown'+side]*15;
+   if(geom){
+    const key=(outer?'outer':'inner')+i;
+    const observed=m[key+'X']*253,observedY=m[key+'Y']*282;
+    dx=dx*.36+observed*.64;
+    dy=dy*.52+observedY*.66;
+    if(!outer&&i%6===0)dy+=clamp(m['outer'+i+'Y']*68,-10,10);
+   }
+   pts.push([x+clamp(dx,-119,119),y+clamp(dy,-69,75)]);
+  }
+  c.beginPath();c.moveTo((pts[11][0]+pts[0][0])/2,(pts[11][1]+pts[0][1])/2);
+  for(let i=0;i<12;i++){
+   const a=pts[i],b=pts[(i+1)%12];
+   c.quadraticCurveTo(...a,(a[0]+b[0])/2,(a[1]+b[1])/2);
+  }
+  c.closePath();
+ };
+ const narrow=clamp(press+.65*curl);
+ if(geom||open>3||purse>.3){
+  c.save();c.globalAlpha=.14+.32*narrow+.18*purse;
+  contour(true);c.strokeStyle=color;c.lineWidth=7;c.stroke();c.restore();
+  contour();c.fillStyle='#071626';c.fill();c.strokeStyle=color;c.lineWidth=13-6*narrow;c.stroke();
+  if(open>12&&smile>.36){
+   c.save();c.clip();c.shadowBlur=0;c.globalAlpha=.85;c.fillStyle=color;
+   c.beginPath();c.ellipse(x,y+open*.89+centerY*.6,width*.61,open*.48,0,0,Math.PI*2);c.fill();c.restore();
+  }
+ }else{
+  curve(x-width,y+lift('Left'),x,y+2*centerY*(1-narrow),x+width,y+lift('Right'),15-7*narrow,color);
+ }
+ if(press>.23||curl>.25){
+  const offset=12+curl*8;
+  curve(x-width*.54,y+offset,x,y+offset+7*curl,x+width*.54,y+offset,4+3*narrow,color);
+ }
+ for(const [side,dir] of [['Left',-1],['Right',1]]){
+  const amount=m['mouthDimple'+side]+m['mouthSmile'+side]*.47;
+  if(amount>.35){
+   const px=x+dir*(width+15),py=y+lift(side);
+   curve(px,py-7,px+dir*8,py,px,py+8,clamp(amount*7,3,8),color);
+  }
+ }
+}
+
 // The same animated OLED is used on the 3D model and in the fallback renderer.
 export function oled(){
  const screen=document.createElement('canvas');screen.width=640;screen.height=416;
@@ -16,40 +81,53 @@ export function oled(){
   c.shadowColor=color;c.shadowBlur=21;
   for(const [side,x,sign] of [['Left',179,-1],['Right',461,1]]){
    const blink=Math.max(autoBlink,m['eyeBlink'+side]);
-   const squint=m['eyeSquint'+side],wide=m['eyeWide'+side];
-   const dx=(m['eyeLookOut'+side]-m['eyeLookIn'+side])*sign*40;
-   const dy=(m['eyeLookDown'+side]-m['eyeLookUp'+side])*30;
-   const y=185+dy,eye=x+dx,aspect=m.eyeGeometry>.5?.55+.45*Math.min(1.4,m['eyeAspect'+side]/.27):1;
-   const h=Math.max(9,(113+wide*42-squint*66)*(1-blink)*aspect);
-   if(joy&&blink<.6)curve(eye-45,y+8,eye,y-52,eye+45,y+8,20,color);
-   else if(blink>.73)curve(eye-38,y,eye,y+15,eye+38,y,14,color);
-   else{
-    const glow=c.createLinearGradient(0,y-h/2,0,y+h/2);glow.addColorStop(0,'#f0ffff');glow.addColorStop(.21,color);glow.addColorStop(1,color);
-    shape(eye-33,y-h/2,66,h,32,glow);
+   const smile=m['mouthSmile'+side],cheek=m['cheekSquint'+side],sneer=m['noseSneer'+side];
+   const squint=clamp(m['eyeSquint'+side]+cheek*.38+sneer*.25),wide=m['eyeWide'+side];
+   const dx=(m['eyeLookOut'+side]-m['eyeLookIn'+side])*sign*55;
+   const dy=(m['eyeLookDown'+side]-m['eyeLookUp'+side])*42;
+   const y=187+dy-9*cheek+6*m['browDown'+side],eye=x+dx;
+   const aspect=m.eyeGeometry>.5?.68+.32*clamp(m['eyeAspect'+side]/.27,.3,1.45):1;
+   const h=clamp((111+wide*51-squint*79)*(1-blink)*aspect,8,163);
+   const w=66+wide*13+squint*15-blink*6;
+   const laugh=clamp((smile-.42)*1.9)*clamp((squint-.16)*2.5);
+   const happy=joy?Math.max(.88,laugh):laugh;
+   const tilt=(m['browDown'+side]*.32-m.browInnerUp*.26)*sign;
+   c.save();c.translate(eye,y);c.rotate(-tilt);
+   const bend=clamp((blink-.44)*2.7+happy,0,1);
+   if(bend<.99){
+    c.globalAlpha=1-bend;
+    const glow=c.createLinearGradient(0,-h/2,0,h/2);glow.addColorStop(0,'#edffff');glow.addColorStop(.27,color);glow.addColorStop(1,color);
+    shape(-w/2,-h/2,w,h,Math.min(w,h)/2,glow);
    }
-   const inner=-m.browInnerUp*43+m['browDown'+side]*40,outer=-m['browOuterUp'+side]*35;
-   if(Math.abs(inner)+Math.abs(outer)>4||m.browInnerUp>.15){
-    curve(x+sign*42,87+outer,x,65+(inner+outer)*.5,x-sign*40,87+inner,10,color);
+   if(bend>.01){
+    c.globalAlpha=bend;
+    const arch=blink>.58&&smile<.35?21:-22-33*Math.max(smile,happy);
+    curve(-42,6,0,arch,42,6,14+6*happy,color);
    }
-   c.shadowBlur=9;c.save();c.globalAlpha=.66;
-   for(let j=0;j<3;j++)curve(x+sign*46+j*15-20,274,x+sign*46+j*15-14,265,x+sign*46+j*15-9,257,7,assistant?'#ff8f79':'#55cce6');
-   c.restore();c.shadowBlur=21;
+   c.restore();
+   const inner=-Math.max(m.browInnerUp,m['innerHeight'+side]||0)*46+m['browDown'+side]*47;
+   const outer=-m['browOuterUp'+side]*53+sneer*16;
+   const activity=clamp((Math.abs(inner)+Math.abs(outer))/19);
+   if(activity>.035){
+    c.save();c.globalAlpha=activity*.92;
+    const by=Math.min(89,y-h/2-21);
+    curve(x+sign*55,Math.max(33,by+outer),x,Math.max(23,by-26+(inner+outer)*.44),x-sign*53,Math.max(31,by+inner),12,color);c.restore();
+   }
+   const puff=m.cheekPuff,blush=clamp(.28+.55*smile+.35*cheek+.35*puff),cx=x+sign*(52+15*puff),cy=275-15*cheek-8*smile;
+   c.save();c.shadowBlur=8;c.globalAlpha=blush;
+   const tone=assistant?'#ff917a':'#59dcf7';
+   for(let j=-1;j<=1;j++)curve(cx+j*15-6,cy+8,cx+j*15,cy,cx+j*15+5,cy-9,6+2*cheek,tone);
+   if(puff>.06){
+    c.globalAlpha=clamp(puff*1.6);
+    curve(cx+sign*18,cy-19-puff*15,cx+sign*(46+puff*38),cy,cx+sign*11,cy+21+puff*17,6+6*puff,color);
+   }
+   if(sneer>.18){
+    const nx=x-sign*76;c.globalAlpha=clamp(sneer*1.5);
+    curve(nx,cy-39,nx-sign*16,cy-30,nx-sign*15,cy-12,7,color);
+   }
+   c.restore();
   }
-  const x=320+m.mouthShift*205,y=282;
-  const smile=(m.mouthSmileLeft+m.mouthSmileRight)/2,frown=(m.mouthFrownLeft+m.mouthFrownRight)/2;
-  const jaw=Math.max(m.jawOpen,m.lipGap*1.9),pucker=m.mouthPucker;
-  if(m.faceGeometry>.5){
-   const points=Array.from({length:12},(_,i)=>[x+m['inner'+i+'X']*245,y+m['inner'+i+'Y']*260]);
-   c.beginPath();c.moveTo((points[11][0]+points[0][0])/2,(points[11][1]+points[0][1])/2);
-   for(let i=0;i<12;i++){const a=points[i],b=points[(i+1)%12];c.quadraticCurveTo(...a,(a[0]+b[0])/2,(a[1]+b[1])/2);}
-   c.closePath();c.lineWidth=11;c.strokeStyle=color;c.stroke();
-  }else if(jaw>.15||pucker>.5){
-   c.fillStyle=color;c.beginPath();c.ellipse(x,y,Math.max(18,41+smile*19-pucker*27-jaw*10),Math.min(49,12+jaw*42+pucker*7),0,0,Math.PI*2);c.fill();
-   if(pucker>.5){c.fillStyle='#101926';c.beginPath();c.ellipse(x,y,8,9,0,0,Math.PI*2);c.fill();}
-  }else{
-   const half=44+smile*23;
-   curve(x-half,y-m.mouthSmileLeft*18+m.mouthFrownLeft*20,x,y+10+smile*62-frown*72,x+half,y-m.mouthSmileRight*18+m.mouthFrownRight*20,15,color);
-  }
+  mouth(c,m,color,curve);
   c.shadowBlur=0;
  };
  return {screen,paint};
