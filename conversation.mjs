@@ -20,7 +20,7 @@ function unlock(){
  if(!context||context.state==='closed')context=new AudioContext();
  return context.resume();
 }
-$('#camera-start').addEventListener('click',async()=>{try{await unlock();}catch(error){state('error',error.message);}});
+$('#camera-start').addEventListener('click',async()=>{if(document.documentElement.classList?.contains('teaching'))return;try{await unlock();}catch(error){state('error',error.message);}});
 async function post(path,payload,audio=false){
  request=new AbortController();
  const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Robot-Client':'1'},body:JSON.stringify(payload),signal:AbortSignal.any([request.signal,AbortSignal.timeout(50000)])});

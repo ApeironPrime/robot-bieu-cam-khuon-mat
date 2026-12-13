@@ -10,6 +10,16 @@
 4. Nhìn thẳng, giữ mặt thư giãn đến khi thanh hiệu chỉnh đầy. Cần khoảng 5 giây có mặt hợp lệ. Mỉm cười rõ, nhắm mắt hoặc quay đầu nhiều sẽ tạm dừng quá trình. Bắt đầu lại phiên để hiệu chỉnh cho người khác.
 5. Nói tiếng Việt hoặc tiếng Nhật khi Mimo đang nghe. Dừng khoảng một giây để gửi một lượt. Miệng Mimo chuyển động theo tiếng Nhật phát ra. Nói “để sau” để tạm ngừng gợi chuyện. Dừng phiên hoặc rời trang khi xong.
 
+## Dạy và thử lại một nét mặt
+
+1. Chọn **Dạy Mimo**. Nếu đang trò chuyện, phiên sẽ dừng. Chọn **Buồn** rồi **Bật camera học mẫu**. Nhìn thẳng và thư giãn trong 5 giây đầu.
+2. Bấm **Ghi mẫu**, làm nét buồn thường ngày trong lúc đếm ngược. Giữ yên khi thanh chạy khoảng 2 giây. Chờ thông báo đã học. Nếu Mimo báo nét mặt chưa rõ hoặc trùng nhãn, hãy ghi lại.
+3. Thả lỏng rồi lặp lại để kiểm tra nhãn **Có vẻ buồn · Đã học**. Chọn **Thêm mẫu** và thử nét buồn nhẹ hơn hoặc rõ hơn. Mỗi nhóm giữ 8 mẫu gần nhất. Nếu Mimo hay báo chu môi, dạy thêm **Bình thường**, sau đó dạy **Chu môi** khi môi thực sự thu hẹp.
+4. Chọn **Học xong** rồi bật lại camera ở phòng tương tác. Mỗi phiên vẫn cần hiệu chỉnh. Nếu dùng hội thoại, Mimo có thể hỏi thăm bằng tiếng Nhật sau khi nhận nét buồn ổn định khoảng 4 giây.
+5. Mở lại bằng cùng hồ sơ trình duyệt ở `http://127.0.0.1:8765/robot-camera.html`. Chế độ riêng tư có thể mất mẫu sau khi đóng. Bấm **Bỏ mẫu cuối** nếu dạy nhầm. **Xóa nhóm** và **Xóa tất cả** có bước xác nhận. Nếu người khác muốn dùng riêng, hãy đổi hồ sơ trình duyệt.
+
+Để so sánh trước và sau khi dạy, thử 5 lượt mỗi nét bình thường, buồn và chu môi ở cùng góc máy, có nghỉ giữa các lượt. Dùng lượt thử mới, tách khỏi lượt ghi mẫu. Ghi lại số lần nhận đúng và số lần báo nhầm chu môi.
+
 ## Kịch bản bảo vệ khoảng hai phút
 
 | Thao tác | Điều cần quan sát |
@@ -33,6 +43,7 @@
 - Biểu đồ màu ghi các đoạn trạng thái trong 60 giây gần nhất. Số cạnh mỗi nhãn là số đoạn quan sát trong cửa sổ đó.
 - CSV chứa cả phiên, lấy khoảng bốn mẫu mỗi giây và thêm một mẫu lúc đổi trạng thái. `type=live` là camera. `type=sim` là tín hiệu mẫu. Dữ liệu mô phỏng để trống điểm FER+ và FPS nhận diện.
 - `ms` là thời gian từ đầu phiên. `hold` là thời gian đã giữ trạng thái. `delay` là thời gian từ lần đầu nhận ra dấu hiệu liên tục đến khi FSM đổi trạng thái, gồm thời gian lọc. Đơn vị là mili giây. Chỉ lấy một giá trị delay cho mỗi lần chuyển, không lấy trung bình trên mọi dòng.
+- `personal=true` cho biết khung hình khớp một mẫu đã học và trạng thái hiện tại trùng nhãn đó. Phiên dạy không xuất CSV.
 - `model` và `score` là lớp FER+ đứng đầu và điểm 0–1. Nhãn kết hợp `state` có thể khác vì còn dùng điểm mốc và hiệu chỉnh riêng. `fps` đếm khung hình phân tích mặt trong cửa sổ 2 giây. `yaw`, `pitch`, `roll` là góc hiện tại theo độ của cổ Mimo trong mô phỏng.
 - Muốn đánh giá định lượng, chuẩn bị danh sách biểu cảm yêu cầu trước khi quay. Thử nhiều lần, xen kẽ mặt thư giãn và ghi nhãn thực hiện độc lập. So sánh từng lượt với nhãn máy, tính số lượt đúng chia tổng số lượt và thống kê những cặp hay nhầm. Biểu cảm chỉ gợi ý về nét mặt, không xác định được cảm xúc thật.
 

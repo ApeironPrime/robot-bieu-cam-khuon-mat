@@ -10,7 +10,7 @@ function feed(patch,ms,scores=null,talking=false){
  for(let i=0;i<ms;i+=50)frame=machine.update(patch===null?null:m(patch),scores,now+=50,talking);
  return frame;
 }
-const relaxed={mouthFrownLeft:.23,mouthFrownRight:.21,browInnerUp:.18,pitch:.11,faceGeometry:1,outer0Y:.03,outer6Y:.03};
+const relaxed={mouthFrownLeft:.23,mouthFrownRight:.21,browInnerUp:.18,pitch:.11,faceGeometry:1,mouthWidth:.62,outer0Y:.03,outer6Y:.03};
 assert.equal(feed(null,500).state,'away');
 feed(relaxed,2000);const before=frame.progress;
 feed(null,2500);assert.equal(frame.progress,before);
@@ -43,7 +43,7 @@ for(const [state,patch,emotion] of [
  ['thoughtful',{eyeLookUpLeft:.84,eyeLookUpRight:.7,roll:.25}],
  ['discomfort',{}, {disgust:.81,neutral:.13}],
  ['fear',{}, {fear:.68,neutral:.3}],
- ['pucker',{mouthPucker:.82}],['eyesClosed',{eyeBlinkLeft:.97,eyeBlinkRight:.95}]
+ ['pucker',{...relaxed,mouthPucker:.82,mouthWidth:.48}],['eyesClosed',{eyeBlinkLeft:.97,eyeBlinkRight:.95}]
 ]){
  const turn=feed(patch,1400,emotion);assert.equal(turn.state,state);
  assert(guardFinite(responsePose(turn,{state:'listening'},now)));

@@ -4,6 +4,7 @@ const $=s=>document.querySelector(s);
 const machine=new FaceMachine();
 const modelNames={neutral:'Trung tính',happiness:'Vui',sadness:'Buồn',surprise:'Bất ngờ',anger:'Giận',disgust:'Khó chịu',fear:'Lo lắng',contempt:'Khinh thường'};
 const initial=['#your-message','#robot-message','#user-state','#companion-state'].map(s=>[$(s),$(s).textContent]);
+let teaching=false;
 let mode='idle',pose=null,lastTracked=null,start=0,previous=null,prevDraw=0,lastLog=-Infinity,nextReplay=0,talking=false;
 const records=[],ticks=[],events=[];
 const set=(s,v)=>{if($(s).textContent!==v)$(s).textContent=v;};
@@ -32,8 +33,8 @@ function done(){
  if(records.length)drawStats(start+records.at(-1).ms);
  if(records.length)set('#source',records.at(-1).type==='sim'?'Mô phỏng · đã dừng':'Camera · đã dừng');
 }
-function read(motion,emotion,now){
- const f=machine.update(motion,emotion,now,talking);
+function read(motion,emotion,now,quality=true){
+ const f=machine.update(motion,emotion,now,talking,quality);
  if(motion)lastTracked=f.motion;
  else if(f.state!=='away')f.motion=lastTracked;
  emit('frame',f);
@@ -46,10 +47,10 @@ function read(motion,emotion,now){
    set('#calibration-text',motion?'Thả lỏng mặt, nhìn thẳng · '+Math.ceil((5000-f.progress)/1000)+' giây':'Đưa mặt vào giữa khung hình');
    $('progress').value=f.progress;
   }
-  emit('observation',{motion:waiting?null:motion,emotion,now,cue:f.state});
+  if(!teaching)emit('observation',{motion:waiting?null:motion,emotion,now,cue:f.state});
  }
- if(previous!==f.state){
-  set('#expression-label',label);set('#reaction-label',response);
+ set('#expression-label',label+(f.personal?' · Đã học':''));
+ if(previous!==f.state){set('#reaction-label',response);
   $('.right').style.setProperty('--tone',color);
   events.push({at:now,key:f.state});
   while(events.length>1&&events[1].at<now-60000)events.shift();
@@ -58,13 +59,14 @@ function read(motion,emotion,now){
    set('#robot-message',scenes.find(s=>s[0]===f.state)?.[2]||'そばにいるよ。');set('#companion-state',response+' · Minh họa');
   }
  }
+ if(teaching){previous=f.state;return;}
  if(mode==='live')ticks.push(now);
  while(ticks.length&&ticks[0]<now-2000)ticks.shift();
  const fps=ticks.length>1?Math.round(10000*(ticks.length-1)/(now-ticks[0]))/10:null;
  const best=emotion?Object.entries(emotion).sort((a,b)=>b[1]-a[1])[0]:null;
  if(now-lastLog>=250||previous!==f.state){
   const angles=pose?[pose.yaw,pose.pitch,pose.roll].map(v=>Math.round(v*180/Math.PI*10)/10):[];
-  records.push({type:mode,ms:Math.round(now-start),state:f.state,label,response,model:best?.[0]||'',score:best?Number(best[1].toFixed(4)):null,hold:Math.round(f.held),fps,delay:f.latency===null?null:Math.round(f.latency),yaw:angles[0],pitch:angles[1],roll:angles[2],changes:Math.max(0,f.count-1),features:f.details.map(d=>d.label+' '+d.level).join(' | '),blinkL:motion?Math.round(f.motion.eyeBlinkLeft*100):null,blinkR:motion?Math.round(f.motion.eyeBlinkRight*100):null,smileL:motion?Math.round(f.motion.mouthSmileLeft*100):null,smileR:motion?Math.round(f.motion.mouthSmileRight*100):null});
+  records.push({type:mode,ms:Math.round(now-start),state:f.state,label,response,personal:f.personal,model:best?.[0]||'',score:best?Number(best[1].toFixed(4)):null,hold:Math.round(f.held),fps,delay:f.latency===null?null:Math.round(f.latency),yaw:angles[0],pitch:angles[1],roll:angles[2],changes:Math.max(0,f.count-1),features:f.details.map(d=>d.label+' '+d.level).join(' | '),blinkL:motion?Math.round(f.motion.eyeBlinkLeft*100):null,blinkR:motion?Math.round(f.motion.eyeBlinkRight*100):null,smileL:motion?Math.round(f.motion.mouthSmileLeft*100):null,smileR:motion?Math.round(f.motion.mouthSmileRight*100):null});
   lastLog=now;$('#export').disabled=false;
  }
  if(!$('#demo').hidden&&(now-prevDraw>=220||previous!==f.state)){drawStats(now);prevDraw=now;}
@@ -98,7 +100,7 @@ function drawStats(now){
 window.addEventListener('robot:pose',e=>{pose=e.detail;});
 window.addEventListener('robot:talking',e=>{talking=e.detail;});
 window.addEventListener('robot:tracking',e=>{if(e.detail.active)reset('live');else if(mode==='live')done();});
-window.addEventListener('robot:sample',e=>{if(mode==='live')read(e.detail.motion,e.detail.emotion,e.detail.now);});
+window.addEventListener('robot:sample',e=>{if(mode==='live')read(e.detail.motion,e.detail.emotion,e.detail.now,e.detail.quality);});
 $('#demo-toggle').onclick=()=>{
  const panel=$('#demo');panel.hidden=!panel.hidden;$('#demo-toggle').setAttribute('aria-expanded',String(!panel.hidden));
  document.querySelector('main').classList.toggle('presenting',!panel.hidden);
@@ -139,7 +141,7 @@ const scenes=[
  ['fear',{eyeWideLeft:.56,eyeWideRight:.56,browInnerUp:.6,mouthStretchLeft:.7,mouthStretchRight:.7,mouthFrownLeft:.25,mouthFrownRight:.25},'そばにいるよ。'],
  ['discomfort',{noseSneerLeft:.78,noseSneerRight:.75,mouthUpperUpLeft:.65,mouthUpperUpRight:.62,browDownLeft:.72,roll:-.11},'どうしたの？'],
  ['thoughtful',{roll:.23,eyeLookUpLeft:.9,eyeLookUpRight:.9},'考えごとかな？'],
- ['pucker',{mouthPucker:.9,roll:.06},'まねしてみたよ。'],
+ ['pucker',{mouthPucker:.9,narrowing:.9,roll:.06},'まねしてみたよ。'],
  ['yawn',{jawOpen:.7,eyeSquintLeft:.65,eyeSquintRight:.65},'少し休む？'],
  ['eyesClosed',{eyeBlinkLeft:1,eyeBlinkRight:1,pitch:.15},'おやすみ。']
 ];
@@ -148,6 +150,7 @@ function stopReplay(){
  clearInterval(nextReplay);done();set('#replay span','Xem mô phỏng');$('#camera-start').hidden=false;
  set('#camera-status','Đã dừng mô phỏng. Bật camera để tương tác trực tiếp.');
 }
+window.addEventListener('robot:lesson',event=>{teaching=event.detail;if(mode==='sim')stopReplay();});
 $('#replay').onclick=()=>{
  if(mode==='sim'){stopReplay();return;}
  if(mode!=='idle'||$('#camera-start').hidden)return;

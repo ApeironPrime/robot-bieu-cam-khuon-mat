@@ -1,5 +1,6 @@
 import {neutralMotion,BLENDSHAPES} from './expression.mjs';
 import {expressionCue} from './companion.mjs';
+import {personal} from './personal.mjs';
 
 // Label, observable response, LED color and minimum evidence duration (ms).
 export const STATES={
@@ -89,6 +90,16 @@ export function relativeMotion(m,base={}){
   }
  }
  f.browInnerUp=Math.max(f.browInnerUp,Math.min(f.innerHeightLeft,f.innerHeightRight));
+ f.narrowing=0;
+ f.lipGapChange=m.lipGap-base.lipGap;
+ if(straight&&m.faceGeometry>.5&&base.faceGeometry>.5){
+  // The raw pucker score can be high even at rest. Require a real decrease in
+  // normalized lip width relative to this session's median, beyond camera noise.
+  const loss=base.mouthWidth-m.mouthWidth;
+  const noise=Math.max(.012,3*base.noise.mouthWidth);
+  f.narrowing=base.mouthWidth>.12?unit((loss-noise)/(base.mouthWidth*.19)):0;
+  f.mouthPucker*=unit((f.narrowing-.26)*2.4);
+ }else f.mouthPucker=0;
  if(m.faceGeometry>.5&&base.faceGeometry>.5){
   // Center habitual lip asymmetry while retaining the gap between upper/lower lips.
   for(const i of [0,6]){
@@ -111,7 +122,6 @@ export function classifyFace(m,emotion,base={},talking=false,f=relativeMotion(m,
  if(!talking&&f.cheekPuff>.32&&f.jawOpen<.3)return 'puff';
  if(maxSmile>.32&&asymmetry>.23&&Math.abs(f.yaw)<.36)return 'halfSmile';
  if(smile>.38)return 'smiling';
- if(!talking&&f.mouthPucker>.58&&f.jawOpen<.36)return 'pucker';
  if(f.jawOpen>.38&&(wide>.22||f.browInnerUp>.42))return 'surprised';
  if(wide>.31&&f.browInnerUp>.25&&avg(f,'mouthStretch')>.28&&smile<.2)return 'fear';
  if(!talking&&f.mouthFunnel>.38&&f.jawOpen>.10)return 'funnel';
@@ -133,6 +143,8 @@ export function classifyFace(m,emotion,base={},talking=false,f=relativeMotion(m,
  if(avg(f,'eyeSquint')>.38&&blink<.56&&(!talking||f.jawOpen<.45))return 'squint';
  if(wide>.38&&f.jawOpen<.35)return 'wide';
  if(raised>.38||f.browInnerUp>.43)return 'raised';
+ if(!talking&&f.mouthPucker>.68&&f.jawOpen<.26&&smile<.12&&bilateral<.1&&
+   f.narrowing>.47&&pressed<.18&&f.mouthFunnel<.34)return 'pucker';
  if(emotion&&Object.keys(emotion).length){
   const [[top,score],second]=Object.entries(emotion).sort((a,b)=>b[1]-a[1]);
   if(score>.51&&score-(second?.[1]||0)>.15){
@@ -161,7 +173,7 @@ export function facialDetails(f){
  add('Nâng giữa mày',f.browInnerUp,.19);
  pair('mouthSmile','Cười','Cười lệch trái','Cười lệch phải',.14);
  pair('mouthFrown','Trễ khóe môi','Trễ môi trái','Trễ môi phải',.10);
- add('Phồng má',f.cheekPuff,.22);add('Chu môi',f.mouthPucker,.29);add('Tròn môi',f.mouthFunnel,.29);
+ add('Phồng má',f.cheekPuff,.22);if(f.narrowing>.47)add('Chu môi',f.mouthPucker,.55);add('Tròn môi',f.mouthFunnel,.29);
  add('Mím môi',avg(f,'mouthPress'),.21);add('Cuộn môi',Math.max(f.mouthRollLower,f.mouthRollUpper),.33);
  add('Há miệng',f.jawOpen,.21);add('Nhăn mũi',avg(f,'noseSneer'),.26);
  const shift=f.mouthLeft-f.mouthRight+f.jawLeft-f.jawRight;
@@ -176,7 +188,7 @@ export function facialDetails(f){
  return parts.sort((a,b)=>b.level-a.level);
 }
 export class FaceMachine{
- constructor(){this.reset();}
+ constructor(memory=personal){this.memory=memory;this.reset();}
  reset(simulation=false){
   this.state='idle';this.entered=0;this.candidate=null;this.samples=[];this.progress=simulation?5000:0;
   this.base={};this.winkSide=null;this.lastValid=null;this.last=null;this.lastFace=null;this.simulation=simulation;this.latency=null;this.count=0;
@@ -185,9 +197,9 @@ export class FaceMachine{
   if(this.state!==key){this.state=key;this.entered=now;this.latency=latency;this.count++;}
   this.candidate=null;
  }
- update(m,emotion,now,talking=false){
+ update(m,emotion,now,talking=false,quality=true){
   const gap=this.last===null?0:now-this.last;this.last=now;
-  let motion=m?{...m}:null;
+  let motion=m?{...m}:null,match=null;
   if(gap>500)this.candidate=null;
   if(!m){
    this.candidate=null;
@@ -197,7 +209,7 @@ export class FaceMachine{
    this.lastFace=now;
    if(this.progress<5000){
     this.enter('calibrate',now);
-    if(gap<=500&&step<=gap&&Math.abs(m.yaw)<.45&&Math.abs(m.roll)<.4&&m.jawOpen<.38&&avg(m,'eyeBlink')<.6&&avg(m,'mouthSmile')<.45){
+    if(quality&&gap<=500&&step<=gap&&Math.abs(m.yaw)<.45&&Math.abs(m.roll)<.4&&m.jawOpen<.38&&avg(m,'eyeBlink')<.6&&avg(m,'mouthSmile')<.45){
      this.lastValid=now;
      this.samples.push(Object.fromEntries(keys.map(k=>[k,k==='lipCorner'?corners(m):k==='sadness'?emotion?.sadness:m[k]])));
      this.progress=Math.min(5000,this.progress+step);
@@ -205,7 +217,12 @@ export class FaceMachine{
     if(this.progress===5000){this.base=baseline(this.samples);this.samples=[];motion=relativeMotion(m,this.base);this.enter('neutral',now);}
    }else{
     motion=relativeMotion(m,this.base);
-    const next=classifyFace(m,emotion,this.base,talking,motion);
+    const standard=classifyFace(m,emotion,this.base,talking,motion);
+    if(!this.simulation&&quality)match=this.memory?.match(motion,talking)??null;
+    // An explicit wink or blink should remain visible when a slower expression is held.
+    if(['wink','eyesClosed'].includes(standard)&&match!==standard)match=null;
+    if(match==='pucker'&&standard!=='pucker'&&!(motion.narrowing>.36))match=null;
+    const next=match||standard;
     if(this.state==='idle'||this.state==='away')this.enter('neutral',now);
     if(next===this.state&&this.candidate&&this.candidate!=='neutral'&&now-this.previousMatch<135){
      // Ignore a noisy frame but never switch without another matching observation.
@@ -221,7 +238,7 @@ export class FaceMachine{
     }
    }
   }
-  return {state:this.state,winkSide:this.winkSide,changed:this.entered===now,entered:this.entered,held:now-this.entered,latency:this.latency,
+  return {state:this.state,personal:match!==null&&match===this.state,quality,winkSide:this.winkSide,changed:this.entered===now,entered:this.entered,held:now-this.entered,latency:this.latency,
    details:this.progress===5000?facialDetails(motion):[],motion,now,emotion,progress:this.progress,simulation:this.simulation,count:this.count};
  }
 }

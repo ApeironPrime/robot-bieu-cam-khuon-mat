@@ -4,6 +4,14 @@ Mô phỏng hai robot 3D trên trình duyệt. Robot bên trái biểu diễn t�
 
 **[Hướng dẫn demo và đo lường](HUONG-DAN.md)** · **Xem mô phỏng** phát 24 tình huống mẫu ngoại tuyến. **Trình diễn** mở biểu đồ 60 giây, bảng đo và nút xuất CSV của phiên hiện tại. Không cần webcam để xem mẫu và không cần Gemini để điều khiển robot bằng nét mặt.
 
+## Dạy Mimo bằng nét mặt của bạn
+
+Chọn **Dạy Mimo → Buồn → Bật camera học mẫu**. Thả lỏng mặt trong 5 giây hiệu chỉnh. Chọn **Ghi mẫu**, làm nét mặt trong lúc đếm ngược và giữ khoảng 2 giây khi thanh tiến độ chạy. Mỗi lần bấm chỉ ghi một mẫu. Thử thêm hai lần với cường độ khác. Dạy cả **Bình thường** và **Chu môi** nếu dễ bị nhầm. Bấm **Học xong** rồi bắt đầu lại phiên. Dấu **Đã học** dưới robot bên trái cho biết Mimo đang dùng một mẫu của bạn.
+
+Bộ học so sánh 40 chỉ số chuyển động với các mẫu do bạn gán nhãn. Mỗi mẫu là trung vị của ít nhất 10 khung hình hợp lệ. Mimo so sánh hướng và khoảng cách giữa các vectơ, bỏ qua khớp mơ hồ, khi đang nói hoặc khi mặt quá xa. Khi chưa khớp, Mimo dùng quy tắc chuyển động và FER+ có sẵn. Chu môi cần có dấu hiệu môi thu hẹp so với mốc cá nhân. Hệ thống không huấn luyện lại FER+ hay phỏng đoán nguồn gốc của người dùng. Chưa có đánh giá riêng về độ chính xác trên người châu Á.
+
+**Dữ liệu cá nhân** nằm trong localStorage của trình duyệt tại `http://127.0.0.1:8765`. Cùng hồ sơ trình duyệt và địa chỉ dùng chung một bộ mẫu, kể cả khi đổi người. Mimo giữ tối đa 8 mẫu gần nhất cho mỗi nhãn trong 24 nhãn. Chế độ học không mở micro, gửi mẫu tới Gemini hay lưu ảnh. Dùng **Bỏ mẫu cuối**, **Xóa nhóm** hoặc **Xóa tất cả** để quản lý mẫu. Xóa dữ liệu trang cũng xóa mẫu. Đổi cổng hoặc hồ sơ trình duyệt sẽ mở một bộ nhớ riêng.
+
 ## Nguyên lý hoạt động
 
 ```mermaid
@@ -14,7 +22,8 @@ flowchart LR
   C --> E[Hiệu chỉnh cá nhân]
   D --> E
   C --> L[Robot đại diện]
-  E --> F[Máy trạng thái]
+  E --> P[So khớp mẫu cá nhân]
+  P --> F[Máy trạng thái]
   F --> G[Tư thế, mắt, môi và đèn của Mimo]
   F --> H[Biểu đồ và CSV]
   F --> I[Điều phối hội thoại]
@@ -91,6 +100,7 @@ Khóa chỉ có trong `.env` hoặc biến môi trường trên máy chủ; khô
 ## Kiểm tra
 
 ```sh
+node test-personal.mjs
 node test-facial-detail.mjs
 node test-studio.mjs
 node test-emotion.mjs
@@ -106,6 +116,7 @@ Các kiểm tra này dùng dữ liệu mô phỏng, không gửi yêu cầu tớ
 ## Các tệp chính
 
 - `robot-camera.html`, `studio.css`, `studio.mjs` điều phối giao diện, mô phỏng, biểu đồ và CSV.
+- `personal.mjs`, `lesson.mjs` ghi mẫu, lưu trên trình duyệt và so khớp chuyển động.
 - `behavior.mjs` hiệu chỉnh cá nhân, kết hợp tín hiệu nhận diện, điều khiển FSM và giới hạn khớp cổ.
 - `model.mjs`, `robot-face.mjs`, `display.mjs` dựng mô hình Three.js, chuyển động và màn hình OLED.
 - `emotion.mjs`: phân loại nét mặt cục bộ với FER+, không gửi ảnh.

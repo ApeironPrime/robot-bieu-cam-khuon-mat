@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {personal,LABELS,Capture} from './personal.mjs';
 import vm from 'node:vm';
 import fs from 'node:fs';
 import {extractMotion,FaceMotionFilter,neutralMotion} from './expression.mjs';
@@ -8,7 +9,7 @@ let replayStep,now=0,raf,initCount=0,releases=0,videoOnly=false,denyAll=false,re
 const elements=new Map(),sessions=[],frames=[],requests=[],bus=new EventTarget(),dom=new EventTarget();
 class Element extends EventTarget{
  constructor(){super();this.style={setProperty(){},removeProperty(){}};this.classList={contains:()=>false,toggle(){}};}
- append(){}replaceChildren(){}pause(){}async play(){}
+ setAttribute(){}before(){}prepend(){}append(){}replaceChildren(){}pause(){}async play(){}
 }
 const el=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
 const video=el('#webcam');Object.assign(video,{videoWidth:640,videoHeight:480,readyState:3,currentTime:0});
@@ -33,7 +34,12 @@ const sandbox={window:Object.assign(bus,{isSecureContext:true}),document:dom,per
 };
 bus.addEventListener('robot:session',e=>sessions.push(e.detail.active));
 bus.addEventListener('robot:frame',e=>frames.push(e.detail));
-for(const file of ['studio.mjs','camera.mjs']){
+const storage=new Map();
+personal.storage={setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+Object.assign(sandbox,{personal,LABELS,Capture,Option:class{}});
+dom.documentElement=new Element();bus.scrollTo=()=>{};
+el('#teach-toggle').lastChild={};el('#demo').hidden=true;
+for(const file of ['studio.mjs','camera.mjs','lesson.mjs']){
  const script=fs.readFileSync(new URL(file,import.meta.url),'utf8').replace(/^import .*?;\r?\n/gm,'').replace("import('./vendor/vision_bundle.mjs')",'loadVision()');
  vm.runInNewContext('(()=>{'+script+'\n})()',sandbox);
 }
@@ -68,3 +74,31 @@ for(const key of Object.keys(STATES).filter(k=>!['idle','away','calibrate'].incl
 assert.equal(requests.length,beforeReplay);assert(frames.slice(offset).every(f=>f.simulation&&!f.emotion));
 el('#replay').onclick();assert.equal(replayStep,null);
 console.log('PASS all 24 scenarios through the live state machine, without opening camera or fabricating FER+ estimates.');
+
+wait=false;
+const teach=el('#teach-toggle'),capture=el('#capture');
+teach.onclick();
+assert.equal(el('#lesson-label').value,'sadLike');
+assert.equal(el('#lesson').hidden,false);
+click('#camera-start');await flush();
+assert.equal(requests.at(-1).audio,false);
+tick(2200);assert.equal(capture.disabled,true);
+tick(3400);assert.equal(capture.disabled,false);
+assert.equal(sessions.filter(Boolean).length,1);
+patch={mouthPressLeft:.18,mouthPressRight:.2,browDownLeft:.19,browDownRight:.17};
+capture.onclick();tick(2400);capture.onclick();assert.equal(storage.size,0);
+capture.onclick();tick(3900);
+assert.equal(personal.count('sadLike'),1);
+tick(1000);assert.equal(frames.at(-1).personal,true);
+assert.equal(el('#export').disabled,true);
+assert.match(el('#expression-label').textContent,/Đã học/);
+teach.onclick();assert.equal(video.srcObject,null);
+patch={};click('#camera-start');await flush();tick(5500);
+assert.equal(sessions.filter(Boolean).length,2);
+patch={mouthPressLeft:.16,mouthPressRight:.17,browDownLeft:.17,browDownRight:.15};
+tick(1600);assert.equal(frames.at(-1).state,'sadLike');assert.equal(frames.at(-1).personal,true);
+teach.onclick();assert.equal(video.srcObject,null);
+el('#forget-all').onclick();el('#cancel-forget').onclick();assert.equal(storage.size,1);
+el('#forget-label').onclick();el('#confirm-forget').onclick();assert.equal(storage.size,0);
+assert.equal(personal.total,0);
+console.log('PASS camera-only teaching, cancel, save, learned response on next session and confirmed removal.');

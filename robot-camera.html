@@ -20,7 +20,7 @@
 <video id="webcam" autoplay muted playsinline aria-hidden="true"></video>
 <header><div class="bar">
 <div class="brand"><span class="logo"><svg><use href="#bot"/></svg></span>Mimo<span class="divider"></span><span class="tagline">Robot biểu cảm</span></div>
-<nav><button id="demo-toggle" aria-controls="demo" aria-expanded="false"><svg><use href="#chart"/></svg>Trình diễn</button><button id="help-button" aria-label="Hướng dẫn" title="Hướng dẫn"><svg><use href="#help"/></svg></button></nav>
+<nav><button id="teach-toggle" aria-expanded="false" aria-controls="lesson"><svg><use href="#person"/></svg>Dạy Mimo</button><button id="demo-toggle" aria-controls="demo" aria-expanded="false"><svg><use href="#chart"/></svg>Trình diễn</button><button id="help-button" aria-label="Hướng dẫn" title="Hướng dẫn"><svg><use href="#help"/></svg></button></nav>
 </div></header>
 <main>
 <div class="topline"><h1>Phòng tương tác</h1><div class="connection"><i></i><span id="connection">Chưa kết nối</span></div></div>
@@ -40,6 +40,15 @@
 </article>
 </div>
 <div id="calibration" hidden><span id="calibration-text"></span><progress max="5000" value="0"></progress></div>
+<section id="lesson" hidden aria-label="Dạy biểu cảm cá nhân">
+<div class="lesson-heading"><h2>Biểu cảm của bạn</h2><span id="learned-total"></span></div>
+<div class="learn-actions"><label for="lesson-label">Mẫu cần học</label><select id="lesson-label"></select><button class="primary" id="capture" disabled>Ghi mẫu</button></div>
+<div class="learn-info"><p id="lesson-guide" role="status"></p><progress id="sample-progress" max="1" value="0" hidden></progress>
+<p id="lesson-result" aria-live="polite"></p></div>
+<div class="memory-tools"><span id="lesson-count"></span><button id="undo-sample" disabled>Bỏ mẫu cuối</button><button id="forget-label" disabled>Xóa nhóm</button><button id="forget-all" disabled>Xóa tất cả</button></div>
+<div id="forget-confirm" hidden><span id="forget-question"></span><button id="confirm-forget">Xóa</button><button id="cancel-forget">Hủy</button></div>
+<p class="learn-privacy">Chỉ lưu số đo biểu cảm trong trình duyệt này. Khi học, micro và Gemini đều tắt.</p>
+</section>
 <div class="captions">
 <div class="speech"><svg><use href="#sound"/></svg><div><div id="your-message">Lời bạn nói sẽ hiện ở đây.</div><span id="user-state">Tiếng Việt hoặc tiếng Nhật</span></div></div>
 <div class="speech"><svg><use href="#sound"/></svg><div><div id="robot-message" lang="ja" aria-live="polite">こんにちは！元気ですか？</div><span id="companion-state">Xin chào! Bạn khỏe không?</span></div></div>
@@ -71,6 +80,7 @@
 <p><b>1. Bật camera và micro.</b> Nhìn thẳng, thả lỏng nét mặt khoảng 5 giây để Mimo làm quen. Nếu khung hình bị mất, tiến trình sẽ tạm dừng.</p>
 <p><b>2. Thử cười lệch, nhướng một mày rồi nháy mắt.</b> Robot bên trái làm theo bạn. Mimo đáp lại qua ánh mắt, tư thế và đèn. Biểu cảm chỉ là ước lượng.</p>
 <p><b>3. Trả lời khi Mimo lắng nghe.</b> Nói tiếng Việt hoặc Nhật rồi ngừng khoảng một giây. Nói “để sau” để tạm dừng gợi chuyện.</p>
+<p><b>Dạy Mimo</b> mở chế độ học riêng. Bật camera, hiệu chỉnh với mặt thư giãn rồi chọn biểu cảm và ghi mẫu. Nên dạy 3 lần, thay đổi nhẹ cường độ mỗi lần. Mở lại bằng cùng trình duyệt để dùng các mẫu đã lưu.</p>
 <p><b>Trình diễn</b> hiển thị từng chuyển động cùng lúc. Vạch màu càng dài, cử động càng rõ so với lúc thả lỏng. Bạn có thể xuất CSV. <b>Xem mô phỏng</b> chạy tình huống mẫu, không mở camera hoặc micro.</p>
 <p>Hình ảnh ở lại trên máy. Khi trò chuyện, đoạn âm thanh, mô tả nét mặt và ngữ cảnh được gửi tới Gemini. Dừng phiên hoặc rời trang để tắt camera và micro.</p>
 </dialog>
@@ -78,4 +88,5 @@
 <script type="module" src="conversation.mjs"></script>
 <script type="module" src="studio.mjs"></script>
 <script type="module" src="camera.mjs"></script>
+<script type="module" src="lesson.mjs"></script>
 </body></html>

@@ -6,7 +6,16 @@ const video=$('#webcam');
 const start=$('#camera-start'),stop=$('#camera-stop'),status=$('#camera-status');
 const filter=new FaceMotionFilter();
 const emotionModel=new LocalExpressionModel();let emotionReady=false;
-let voiceStarted=false,voiceEnabled=false,model=null,stream=null,active=false,starting=false,request=0,lastTime=-1,lastInfer=0,lastUI=0,run=0;
+let teaching=false,voiceStarted=false,voiceEnabled=false,model=null,stream=null,active=false,starting=false,request=0,lastTime=-1,lastInfer=0,lastUI=0,run=0;
+function startLabel(){
+ $('#start-label').textContent=teaching?'Bật camera học mẫu':voiceEnabled?'Bắt đầu trò chuyện':'Bật camera';
+}
+window.addEventListener('robot:lesson',event=>{
+ if(active||starting)stopCamera();
+ teaching=event.detail;
+ if(model)startLabel();
+ if(model)say(teaching?'Thử 3 mẫu cho mỗi biểu cảm, từ nhẹ đến rõ.':'Bật camera để Mimo phản ứng theo nét mặt của bạn.');
+});
 function say(message){if(!document.body.classList.contains('sim')&&status.textContent!==message)status.textContent=message;}
 function cameraError(e){
  const messages={NotAllowedError:'Bạn chưa cho phép camera hoặc micro. Bấm biểu tượng camera cạnh thanh địa chỉ để cấp quyền rồi thử lại.',NotFoundError:'Không tìm thấy camera. Hãy kiểm tra webcam đã được kết nối.',NotReadableError:'Không mở được camera. Hãy đóng ứng dụng khác đang sử dụng webcam rồi thử lại.',OverconstrainedError:'Camera không hỗ trợ cấu hình này. Hãy thử camera khác.',SecurityError:'Trình duyệt chặn camera. Hãy mở bằng tệp BAT đi kèm.'};
@@ -34,10 +43,10 @@ function loop(now){
    if(!points)emotionModel.reset();
    const emotion=raw?emotionModel.current(now):null;
 
-   window.dispatchEvent(new CustomEvent('robot:sample',{detail:{motion:raw?value.motion:null,emotion,now}}));
+   const span=points?Math.abs(points[263].x-points[33].x)*video.videoWidth:0;
+   window.dispatchEvent(new CustomEvent('robot:sample',{detail:{motion:raw?value.motion:null,emotion,now,quality:span>=62}}));
    if(now-lastUI>240){
     lastUI=now;
-    const span=points?Math.abs(points[263].x-points[33].x)*video.videoWidth:0;
     if(!value.face)say('Đưa khuôn mặt vào giữa khung hình, ở nơi đủ sáng.');
     else if(raw&&span<62)say('Ghé gần camera hơn để Mimo thấy rõ mắt và khóe môi.');
     else if(raw&&Math.abs(raw.yaw)>.49)say('Quay nhẹ về phía camera để cả hai bên mặt đều rõ.');
@@ -50,14 +59,15 @@ function loop(now){
 start.addEventListener('click',async()=>{
  if(active||starting||!model)return;
  starting=true;$('#replay').hidden=true;start.disabled=true;start.hidden=true;stop.disabled=false;stop.hidden=false;stop.textContent='Hủy';const ticket=++run;
- say(voiceEnabled?'Hãy cho phép camera và micro để bắt đầu trò chuyện.':'Cho phép camera để nhận biểu cảm.');
+ const withVoice=voiceEnabled&&!teaching;
+ say(withVoice?'Hãy cho phép camera và micro để bắt đầu trò chuyện.':'Cho phép camera để nhận biểu cảm.');
  let acquired=null;
  try{
   if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error('Hãy đóng trang này rồi chạy MO-ROBOT-CAMERA.bat để mở qua localhost.');
   const videoOptions={facingMode:'user',width:{ideal:960},height:{ideal:720},frameRate:{ideal:30,max:30}};
-  try{acquired=await navigator.mediaDevices.getUserMedia({audio:voiceEnabled?{echoCancellation:true,noiseSuppression:true,autoGainControl:true}:false,video:videoOptions});}
+  try{acquired=await navigator.mediaDevices.getUserMedia({audio:withVoice?{echoCancellation:true,noiseSuppression:true,autoGainControl:true}:false,video:videoOptions});}
   catch(error){
-   if(ticket!==run||!voiceEnabled||!['NotAllowedError','NotFoundError','NotReadableError'].includes(error.name))throw error;
+   if(ticket!==run||!withVoice||!['NotAllowedError','NotFoundError','NotReadableError'].includes(error.name))throw error;
    acquired=await navigator.mediaDevices.getUserMedia({audio:false,video:videoOptions});
   }
   if(ticket!==run){acquired.getTracks().forEach(t=>t.stop());return;}
@@ -71,7 +81,7 @@ start.addEventListener('click',async()=>{
   });
   for(const track of stream.getVideoTracks())track.addEventListener('ended',()=>{if(active)stopCamera('Camera đã ngắt kết nối. Kiểm tra webcam rồi bật lại.');});
   window.dispatchEvent(new CustomEvent('robot:tracking',{detail:{active:true}}));
-  if(!stream.getAudioTracks().length||!voiceEnabled){
+  if(!stream.getAudioTracks().length||!withVoice){
    stop.textContent='Dừng camera';
    $('#voice-status').textContent='Chỉ nhận diện nét mặt. Hội thoại cần micro và khóa Gemini.';
    $('#your-message').textContent='Đang dùng camera';$('#user-state').textContent='Không thu âm';
@@ -85,12 +95,12 @@ start.addEventListener('click',async()=>{
  }
 });
 window.addEventListener('robot:calibrated',()=>{
- if(active&&!voiceStarted&&voiceEnabled&&stream.getAudioTracks().some(t=>t.readyState!=='ended')){
+ if(!teaching&&active&&!voiceStarted&&voiceEnabled&&stream.getAudioTracks().some(t=>t.readyState!=='ended')){
   voiceStarted=true;
   window.dispatchEvent(new CustomEvent('robot:session',{detail:{active:true,stream}}));
  }
 });
-stop.addEventListener('click',()=>stopCamera());
+stop.addEventListener('click',()=>stopCamera(teaching?'Đã dừng camera. Mẫu đã lưu vẫn được giữ.':undefined));
 window.addEventListener('pagehide',()=>stopCamera());
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&(active||starting))stopCamera('Đã tắt camera và micro khi bạn rời trang. Bấm Bắt đầu để tiếp tục.');});
 async function init(){
@@ -101,8 +111,8 @@ async function init(){
   say('Đang tải bộ phân loại biểu cảm trên máy…');
   try{await emotionModel.init();emotionReady=true;}catch(error){console.error('FER+ unavailable; using movement cues',error);}
   try{voiceEnabled=!!(await (await fetch('/api/status')).json()).configured;}catch{}
-  start.disabled=false;$('#start-label').textContent=voiceEnabled?'Bắt đầu trò chuyện':'Bật camera';
-  if(!document.body.classList.contains('sim'))say(voiceEnabled?'Cho phép camera và micro, sau đó nhìn thẳng trong 5 giây.':'Nhìn thẳng vào camera trong 5 giây để hiệu chỉnh.');
+  start.disabled=false;startLabel();
+  if(!document.body.classList.contains('sim'))say(voiceEnabled&&!teaching?'Cho phép camera và micro, sau đó nhìn thẳng trong 5 giây.':'Nhìn thẳng vào camera trong 5 giây để hiệu chỉnh.');
 
 
  }catch(e){say('Không tải được bộ nhận diện. Hãy chạy MO-ROBOT-CAMERA.bat và giữ nguyên thư mục vendor.');console.error(e);$('#model-retry').hidden=false;}

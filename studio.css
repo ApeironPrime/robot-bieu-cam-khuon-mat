@@ -53,3 +53,27 @@ dialog{color:white;background:#131f30;padding:30px;border-radius:22px;max-width:
 }
 #details{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:2px 0 20px;color:var(--muted);font-size:13px;min-height:34px}
 #demo #details span{display:inline-block;color:#dcf8fa;font-size:12px;font-weight:650;background:linear-gradient(to right,#64dfeb var(--level),#304555 var(--level)) left bottom/100% 3px no-repeat,#192c3c;border-radius:7px;padding:6px 10px 8px}
+#teach-toggle[aria-expanded=true]{border-color:#3a8491;color:var(--a);background:#122e3c}
+html.teaching .captions,html.teaching #replay,html.teaching #voice-status,html.teaching #voice-retry,html.teaching #demo-toggle{display:none!important}
+html.teaching .viewport{height:min(29vh,310px)}html.teaching .pair{padding:12px 0}html.teaching .topline{margin:12px 0}
+html.teaching .controls{margin-top:14px}
+html.teaching body:not(.live) #capture{display:none}
+html.teaching .learn-actions #camera-start{font-size:14px;padding:10px 15px}
+@media(max-width:480px){html.teaching .learn-actions #camera-start{font-size:12px;gap:5px;padding:11px 9px}html.teaching .learn-actions #camera-start svg{display:none}}
+#lesson{margin:0 22px 20px;padding:18px 22px;border:1px solid #324356;background:#0a1321dc;border-radius:18px}
+.lesson-heading,.learn-actions,.memory-tools,#forget-confirm{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.lesson-heading{justify-content:space-between}.lesson-heading h2{font-size:18px}#learned-total{color:var(--a);font-size:13px}
+.learn-actions{margin:13px 0 10px}.learn-actions label{color:#bac9dd}.learn-actions select{font:inherit;background:#162536;color:#f2f6fb;border:1px solid #415469;border-radius:11px;min-height:43px;padding:8px 14px;max-width:100%;flex:1}
+.learn-actions select:focus-visible{outline:2px solid var(--a)}#capture{min-width:146px}
+.learn-info{font-size:14px;color:#c8d8e9}#lesson-result{color:var(--a);margin-top:5px}
+#sample-progress{margin:9px 0;width:100%;accent-color:var(--a)}
+.memory-tools,#forget-confirm{border-top:1px solid #ffffff14;margin-top:14px;padding-top:10px;font-size:13px}
+.memory-tools span,#forget-question{margin-right:auto}.memory-tools button,#forget-confirm button{background:transparent;color:#c0cde0;border:0;padding:5px 8px}
+#forget-all,#confirm-forget{color:#ffa39a}.learn-privacy{font-size:12px;color:#99abc2;margin-top:8px}
+@media(max-width:720px){#teach-toggle svg{display:none}#lesson{margin:0 9px 10px;padding:12px}.lesson-heading h2{font-size:15px}
+html.teaching .viewport{height:min(32vw,24vh)}.learn-actions label{display:none}.learn-actions select{min-width:0;font-size:13px;padding:7px}
+#capture{min-width:auto;padding:10px 13px;font-size:13px}.learn-info{font-size:13px}
+.memory-tools{gap:3px;font-size:12px}.memory-tools span{flex-basis:100%}.learn-privacy{font-size:11px}
+html.teaching .topline{margin:9px 0}html.teaching .pair{padding:10px 0}.memory-tools button{padding:5px 6px}
+}
+@media(max-width:380px){#demo-toggle svg{display:none}nav{gap:4px}nav button{padding:7px}.brand{font-size:18px}.logo{width:29px;height:29px}}
