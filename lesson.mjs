@@ -4,7 +4,7 @@ import {personal,LABELS,Capture} from './personal.mjs';
 const $=s=>document.querySelector(s);
 const toggle=$('#teach-toggle'),panel=$('#lesson'),select=$('#lesson-label'),capture=$('#capture');
 const meter=$('#sample-progress'),guide=$('#lesson-guide'),result=$('#lesson-result');
-const labelName=key=>({sadLike:'Buồn',neutral:'Bình thường',smiling:'Vui · cười',fear:'Lo lắng',yawn:'Ngáp'}[key]||STATES[key][0]);
+const labelName=key=>({sadLike:'Buồn',smiling:'Vui · cười',fear:'Lo lắng',yawn:'Ngáp'}[key]||STATES[key][0]);
 let latest=null,recording=null,deletion=null,inLesson=false;
 function status(message){
  if(guide.textContent!==message)guide.textContent=message;
@@ -18,17 +18,18 @@ function counts(){
  }
  select.value=label;
  const n=personal.count(label);
- $('#learned-total').textContent=personal.total+' mẫu đã lưu';
+ const inactive=personal.count('neutral');
+ $('#learned-total').textContent=inactive?personal.total+' mẫu đang dùng · '+inactive+' mẫu cũ đã tắt':personal.total+' mẫu đã lưu';
  $('#lesson-count').textContent=labelName(label)+' · '+n+'/8 mẫu';
  $('#undo-sample').disabled=$('#forget-label').disabled=!n;
- $('#forget-all').disabled=!personal.total;
+ $('#forget-all').disabled=!personal.hasStoredSamples;
 }
 function controls(){
  select.disabled=!!recording;
  capture.disabled=!recording&&(!latest?.motion||!latest.quality||latest.progress<5000);
  capture.textContent=recording?'Hủy ghi mẫu':personal.count(select.value)?'Thêm mẫu':'Ghi mẫu';
  meter.hidden=!recording;
- $('.memory-tools').hidden=!personal.total||!!recording||deletion!==null;
+ $('.memory-tools').hidden=!personal.hasStoredSamples||!!recording||deletion!==null;
  $('#forget-confirm').hidden=deletion===null;
 }
 function cancel(){
@@ -38,6 +39,7 @@ function prompt(){
  if(!latest)status('Bật camera rồi thả lỏng mặt trong 5 giây đầu.');
  else if(!latest.motion||!latest.quality)status('Nhìn thẳng, đưa mặt gần và đủ sáng để tiếp tục.');
  else if(latest.progress<5000)status('Chờ thanh hiệu chỉnh đầy rồi mới làm biểu cảm.');
+ else if(select.value==='sadLike')status('Bấm “'+capture.textContent+'” rồi làm nét buồn tự nhiên, dù chỉ hơi buồn. Giữ khoảng 2 giây khi thanh chạy.');
  else status('Bấm “'+capture.textContent+'”, làm nét mặt “'+labelName(select.value)+'” rồi giữ khoảng 2 giây khi Mimo đang học.');
 }
 function finishCapture(){

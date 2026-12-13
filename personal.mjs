@@ -1,6 +1,6 @@
 // Personal templates contain only calibrated changes, never coordinates, images or voice.
 const STORAGE_KEY='mimo.motion.v1';
-export const LABELS=['sadLike','neutral','smiling','tenseLike','surprised','pucker','softSmile','halfSmile','laughing','puff','pressed','rolled','funnel','sideMouth','raised','oneBrow','squint','wide','fear','discomfort','eyesClosed','thoughtful','yawn','wink'];
+export const LABELS=['sadLike','smiling','tenseLike','surprised','pucker','softSmile','halfSmile','laughing','puff','pressed','rolled','funnel','sideMouth','raised','oneBrow','squint','wide','fear','discomfort','eyesClosed','thoughtful','yawn','wink'];
 const MAX_PER_LABEL=8;
 const pairs=['mouthFrown','mouthSmile','browDown','browOuterUp','eyeWide','eyeSquint','eyeBlink','mouthPress','cheekSquint','mouthStretch','noseSneer','mouthUpperUp'];
 const channels=[...pairs.flatMap(p=>[p+'Left',p+'Right']),'browInnerUp','cheekPuff','mouthFunnel','mouthPucker','mouthRollUpper','mouthRollLower','jawOpen','jawLeft','jawRight','mouthLeft','mouthRight','narrowing'];
@@ -20,6 +20,10 @@ export function vector(m){
  v.push(clamp(vertical)*.27,clamp(m.roll*2)*.27,clamp((m.lipGapChange??m.lipGap)*3)*.48,clamp(m.mouthShift*4)*.33);
  return v.map(value=>Math.round(value*1000)/1000);
 }
+// For very faint examples, compare small movements around the brows, eyes
+// and mouth without letting head tilt, gaze or a blink supply the evidence.
+const subtleIndices=channels.flatMap((key,i)=>/^(mouthFrown|brow|eyeSquint|mouthPress|cheekSquint)/.test(key)?[i]:[]);
+const subtleFeatures=v=>subtleIndices.map(i=>Math.max(0,v[i]-.008));
 function valid(v){return Array.isArray(v)&&v.length===size&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<=1);}
 export class PersonalMemory{
  constructor(storage){
@@ -27,13 +31,15 @@ export class PersonalMemory{
   try{
    if(storage===undefined&&typeof window!=='undefined')this.storage=window.localStorage;
    const data=JSON.parse(this.storage?.getItem(STORAGE_KEY)||'{}');
-   for(const key of LABELS){
+   // Keep old examples recoverable, but exclude them from learning and matching.
+   for(const key of [...LABELS,'neutral']){
     const group=data?.[key];
     if(Array.isArray(group))this.samples[key]=group.filter(valid).slice(-MAX_PER_LABEL);
    }
   }catch{this.samples={};}
  }
  count(key){return this.samples[key]?.length||0;}
+ get hasStoredSamples(){return this.total>0||this.count('neutral')>0;}
  get total(){return LABELS.reduce((sum,k)=>sum+this.count(k),0);}
  save(next){
   if(!this.storage)throw Error('Trình duyệt đang chặn lưu mẫu. Hãy cho phép lưu dữ liệu trang rồi thử lại.');
@@ -56,9 +62,10 @@ export class PersonalMemory{
   const magnitude=norm(center);
   const spread=frames.map(v=>distance(v,center)).sort((x,y)=>x-y);
   if(spread[Math.floor(frames.length*.75)]>Math.max(.20,.38*magnitude))throw Error('Nét mặt thay đổi nhiều. Giữ cùng một biểu cảm trong lúc thu mẫu.');
-  if(label!=='neutral'&&magnitude<.16)throw Error('Mẫu còn quá giống mặt thư giãn. Hãy làm rõ biểu cảm thêm một chút.');
+  if(label==='sadLike'){
+   if(magnitude<.24&&norm(subtleFeatures(center))<.045)throw Error('Chưa thấy thay đổi rõ ở mắt, mày hoặc môi. Thử giữ nét buồn lâu hơn hoặc hạ nhẹ khóe môi.');
+  }else if(magnitude<.16)throw Error('Chưa thấy chuyển động rõ. Thử lại với biểu cảm rõ hơn một chút.');
   if(label==='pucker'&&center[channels.indexOf('narrowing')]<=.36)throw Error('Môi chưa thu hẹp rõ. Hãy nhìn thẳng rồi chu môi thêm một chút.');
-  if(label==='neutral'&&magnitude>.68)throw Error('Thả lỏng mắt và môi rồi thử lại mẫu bình thường.');
   for(const other of LABELS){
    if(other===label)continue;
    for(const example of this.samples[other]||[]){
@@ -77,8 +84,14 @@ export class PersonalMemory{
    let best=Infinity;
    for(const ref of this.samples[label]){
     const length=norm(ref),d=distance(query,ref);
-    if(label==='neutral'){
-     if(d<.14&&strength<.55)best=Math.min(best,d/.31);
+    if(label==='sadLike'&&length<.24){
+     // A low-amplitude template needs a matching change, not just proximity to zero.
+     if(d>Math.max(.105,length*.8)||strength>length*2.1)continue;
+     const a=subtleFeatures(query),b=subtleFeatures(ref),ra=norm(a),rb=norm(b);
+     if(ra<.035||rb<.045||ra<rb*.52||ra>rb*1.95)continue;
+     const alignment=a.reduce((sum,x,i)=>sum+x*b[i],0)/(ra*rb);
+     if(alignment<.82)continue;
+     best=Math.min(best,distance(a,b)/Math.max(.1,(ra+rb)/2));
      continue;
     }
     if(strength<.13||strength<length*.48||strength>length*1.85)continue;

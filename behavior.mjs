@@ -7,14 +7,14 @@ export const STATES={
  idle:['Chờ camera','Sẵn sàng','#ffb36b',0],
  away:['Đang tìm bạn','Chờ bạn','#9daec5',420],
  calibrate:['Đang hiệu chỉnh','Quan sát','#9dc6ff',0],
- neutral:['Thư giãn','Chú ý','#ffb36b',500],
+ neutral:['Đang quan sát','Chú ý','#ffb36b',500],
  smiling:['Đang cười','Vui cùng bạn','#62edb3',280],
  sadLike:['Có vẻ buồn','Quan tâm','#74baff',650],
  tenseLike:['Cau mày','Trấn an','#adadff',550],
  surprised:['Ngạc nhiên','Bất ngờ','#ffce61',230],
  fear:['Có vẻ lo lắng','Động viên','#ab9dff',650],
  discomfort:['Nhăn mặt','Hỏi thăm','#fc9f85',600],
- eyesClosed:['Nhắm mắt','Thư giãn','#94a3ed',850],
+ eyesClosed:['Nhắm mắt','Nghỉ mắt','#94a3ed',850],
  thoughtful:['Đang suy tư','Chờ lắng nghe','#7ed1f7',950],
  yawn:['Có vẻ đang ngáp','Nhắc nghỉ ngơi','#b7a4f8',1050],
  wink:['Nháy mắt','Nháy mắt đáp lại','#ff92bf',110],
@@ -133,6 +133,7 @@ export function classifyFace(m,emotion,base={},talking=false,f=relativeMotion(m,
  const sadRise=sadScore>(base.sadness||0)+.13;
  if(!talking&&smile<.2&&f.jawOpen<.34&&(
    (bilateral>.10||droop)&&(f.browInnerUp>.10||bilateral>.32||(sadRise&&sadScore>.25))||
+   (bilateral>.055&&f.browInnerUp>.06&&smile<.08&&sadRise&&sadScore>.25)||
    (droop&&bilateral>.075)||(sadRise&&sadScore>.42&&f.browInnerUp>.12)))return 'sadLike';
  if(avg(f,'browDown')>.36&&avg(f,'mouthPress')>.14)return 'tenseLike';
  if(avg(f,'noseSneer')>.42&&avg(f,'mouthUpperUp')>.2)return 'discomfort';

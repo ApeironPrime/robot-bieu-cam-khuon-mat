@@ -6,11 +6,11 @@ Mô phỏng hai robot 3D trên trình duyệt. Robot bên trái biểu diễn t�
 
 ## Dạy Mimo bằng nét mặt của bạn
 
-Chọn **Dạy Mimo → Buồn → Bật camera học mẫu**. Thả lỏng mặt trong 5 giây hiệu chỉnh. Chọn **Ghi mẫu**, làm nét mặt trong lúc đếm ngược và giữ khoảng 2 giây khi thanh tiến độ chạy. Mỗi lần bấm chỉ ghi một mẫu. Thử thêm hai lần với cường độ khác. Dạy cả **Bình thường** và **Chu môi** nếu dễ bị nhầm. Bấm **Học xong** rồi bắt đầu lại phiên. Dấu **Đã học** dưới robot bên trái cho biết Mimo đang dùng một mẫu của bạn.
+Chọn **Dạy Mimo → Buồn → Bật camera học mẫu**. Thả lỏng mặt trong 5 giây hiệu chỉnh. Chọn **Ghi mẫu**, làm nét mặt trong lúc đếm ngược và giữ khoảng 2 giây khi thanh tiến độ chạy. Mỗi lần bấm chỉ ghi một mẫu. Thử thêm hai lần với cường độ khác. Bạn có thể dạy nét buồn nhẹ ngay cả khi rất giống mặt thường ngày. Mimo hiện **Đang quan sát** khi chưa đủ dấu hiệu. Các mẫu bình thường cũ không còn tham gia so khớp. Bấm **Học xong** rồi bắt đầu lại phiên. Dấu **Đã học** dưới robot bên trái cho biết Mimo đang dùng một mẫu của bạn.
 
 Bộ học so sánh 40 chỉ số chuyển động với các mẫu do bạn gán nhãn. Mỗi mẫu là trung vị của ít nhất 10 khung hình hợp lệ. Mimo so sánh hướng và khoảng cách giữa các vectơ, bỏ qua khớp mơ hồ, khi đang nói hoặc khi mặt quá xa. Khi chưa khớp, Mimo dùng quy tắc chuyển động và FER+ có sẵn. Chu môi cần có dấu hiệu môi thu hẹp so với mốc cá nhân. Hệ thống không huấn luyện lại FER+ hay phỏng đoán nguồn gốc của người dùng. Chưa có đánh giá riêng về độ chính xác trên người châu Á.
 
-**Dữ liệu cá nhân** nằm trong localStorage của trình duyệt tại `http://127.0.0.1:8765`. Cùng hồ sơ trình duyệt và địa chỉ dùng chung một bộ mẫu, kể cả khi đổi người. Mimo giữ tối đa 8 mẫu gần nhất cho mỗi nhãn trong 24 nhãn. Chế độ học không mở micro, gửi mẫu tới Gemini hay lưu ảnh. Dùng **Bỏ mẫu cuối**, **Xóa nhóm** hoặc **Xóa tất cả** để quản lý mẫu. Xóa dữ liệu trang cũng xóa mẫu. Đổi cổng hoặc hồ sơ trình duyệt sẽ mở một bộ nhớ riêng.
+**Dữ liệu cá nhân** nằm trong localStorage của trình duyệt tại `http://127.0.0.1:8765`. Cùng hồ sơ trình duyệt và địa chỉ dùng chung một bộ mẫu, kể cả khi đổi người. Mimo giữ tối đa 8 mẫu gần nhất cho mỗi nhãn trong 23 nhãn. Chế độ học không mở micro, gửi mẫu tới Gemini hay lưu ảnh. Dùng **Bỏ mẫu cuối**, **Xóa nhóm** hoặc **Xóa tất cả** để quản lý mẫu. Xóa dữ liệu trang cũng xóa mẫu. Đổi cổng hoặc hồ sơ trình duyệt sẽ mở một bộ nhớ riêng.
 
 ## Nguyên lý hoạt động
 
@@ -36,7 +36,7 @@ Sau 5 giây mẫu hợp lệ, hệ thống lấy trung vị các chỉ số mặ
 
 | Dấu hiệu | Mimo đáp lại | Giữ tối thiểu |
 |---|---|---:|
-| Thư giãn | Chú ý | 500 ms |
+| Đang quan sát | Chú ý | 500 ms |
 | Cười nhẹ | Mỉm cười theo cường độ | 240 ms |
 | Cười lệch | Đáp lại bằng một bên khóe môi | 230 ms |
 | Cười | Cười, gật đầu | 280 ms |
@@ -59,7 +59,7 @@ Sau 5 giây mẫu hợp lệ, hệ thống lấy trung vị các chỉ số mặ
 | Nghiêng đầu và nhìn sang bên hoặc lên trên | Chờ lắng nghe | 950 ms |
 | Chu môi | Chu môi đáp lại | 350 ms |
 | Dấu hiệu ngáp | Nhắc nghỉ ngơi | 1050 ms |
-| Nhắm hai mắt | Thư giãn | 850 ms |
+| Nhắm hai mắt | Nghỉ mắt | 850 ms |
 
 Hệ thống dùng một trạng thái chính để chọn phản ứng và nhiều kênh chuyển động liên tục để vẽ. Dù trạng thái chính là nháy mắt, nụ cười lệch, độ nâng mày và góc đầu vẫn thể hiện riêng. Các chuyển động quanh mắt dùng trục nối hai mắt làm mốc để giảm ảnh hưởng của độ nghiêng. Bộ hiệu chỉnh tính trung vị và độ lệch tuyệt đối trung vị của từng tín hiệu, chỉ giữ trong phiên. Mặt robot kết hợp 12 điểm viền môi ngoài và 12 điểm viền trong, độ mở hàm, độ ép môi và dịch chuyển hai bên. Nhãn chuyển động là mô tả cử chỉ quan sát được, không phải 24 cảm xúc độc lập hay kết quả đo độ chính xác.
 
@@ -77,7 +77,7 @@ python chay_robot.py
 
 Trên Windows có thể nhấp đúp `MO-ROBOT-CAMERA.bat`. Để bật hội thoại, sao chép `.env.example` thành `.env`, điền khóa Gemini của bạn rồi khởi động máy chủ. Khóa thật không có trong kho mã.
 
-Bấm **Bắt đầu trò chuyện**, cho phép **camera và micro**. Giữ nét mặt thư giãn khi hiệu chỉnh rồi thử đổi biểu cảm hoặc nói một câu sau lời chào. Khi robot bên phải nói xong, bạn nói đáp lại và ngừng khoảng một giây để kết thúc lượt. Có thể nói tiếng Việt; robot trả lời tiếng Nhật. Bấm **Dừng trò chuyện** để đóng cả camera và micro. Rời trang cũng tự dừng.
+Bấm **Bắt đầu trò chuyện**, cho phép **camera và micro**. Giữ nét mặt tự nhiên khi hiệu chỉnh rồi thử đổi biểu cảm hoặc nói một câu sau lời chào. Khi robot bên phải nói xong, bạn nói đáp lại và ngừng khoảng một giây để kết thúc lượt. Có thể nói tiếng Việt; robot trả lời tiếng Nhật. Bấm **Dừng trò chuyện** để đóng cả camera và micro. Rời trang cũng tự dừng.
 
 Sau khi nói xong, robot tự bật lại chế độ nghe cho các lượt tiếp theo. Nếu bạn im lặng và camera vẫn thấy mặt, robot gợi tiếp theo ngữ cảnh sau khoảng 18 giây, rồi tối đa thêm một lần sau 30 giây. Bạn có thể nói tiếp bất cứ lúc nào khi robot đang nghe. Nói “để sau” hoặc “あとで” để dừng gợi chuyện trong 5 phút. Không hỏi liên tục khi bạn vắng mặt.
 
