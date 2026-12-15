@@ -60,9 +60,11 @@ if(document.createElement('canvas').getContext('webgl2')){
  try{model=await import('./model.mjs');}catch(error){console.warn('3D unavailable',error);}
 }
 const draw=[mount(document.querySelector('#robot-face'),false,model),mount(document.querySelector('#companion-face'),true,model)];
-let last=-100;
+let last=-100,pipActive=false,pipWindow=null;
+window.addEventListener('robot:pip',e=>{pipActive=!!e.detail?.active;pipWindow=e.detail?.window||null;});
 function animate(now){
- requestAnimationFrame(animate);
+ if(pipActive&&document.hidden&&pipWindow&&!pipWindow.closed)pipWindow.requestAnimationFrame(animate);
+ else requestAnimationFrame(animate);
  if(now-last<(frame.state==='idle'?40:26))return;
  const dt=Math.min(110,now-last);last=now;
  for(const update of draw)update(now,dt);

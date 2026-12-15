@@ -8,6 +8,7 @@ import webbrowser
 from urllib.request import urlopen
 
 from gemini_backend import GeminiChat,load_config
+from local_store import LocalStore
 from server_http import Handler
 
 
@@ -34,7 +35,9 @@ if __name__ == '__main__':
     except OSError:
         parser.error(f'Cổng {args.port} đang bận. Đóng máy chủ cũ hoặc chọn --port khác.')
     with httpd as server:
-        server.chat=GeminiChat(load_config(Path(__file__).resolve().parent))
+        root=Path(__file__).resolve().parent
+        server.store=LocalStore(root/'data')
+        server.chat=GeminiChat(load_config(root),store=server.store)
         url=f'http://127.0.0.1:{server.server_port}/robot-camera.html'
         print('Robot camera: '+url,flush=True)
         print('Nhan Ctrl+C hoac dong cua so nay de dung.',flush=True)

@@ -11,7 +11,8 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request,urlopen
-from gemini_backend import GeminiChat,ChatError,build_contents,SYSTEM_PROMPT
+from gemini_backend import GeminiChat,ChatError,build_contents,SYSTEM_PROMPT,validate_youtube_query
+from local_store import LocalStore
 from server_http import Handler
 
 def sample_wav(rate=16000,frames=4800):
@@ -65,6 +66,68 @@ class ProviderTests(unittest.TestCase):
         with patch.object(chat,'_generate',return_value=result) as request:
             audio=chat.speak({'text':'何かありましたか？'});self.assertTrue(audio.startswith(b'RIFF'));self.assertEqual(chat.speak({'text':'何かありましたか？'}),audio);self.assertEqual(request.call_count,1)
             self.assertEqual(request.call_args.args[0]['generationConfig']['responseModalities'],['AUDIO'])
+    def test_wellness_cues_and_japanese_tool_calling(self):
+        for cue in ('yawn','eyeRub','eyeFatigue','eye2020','pomodoroBreak','pomodoroResume'):
+            contents=build_contents({'kind':'wellness','cue':cue})
+            self.assertIn('ケア通知',contents[-1]['parts'][0]['text'])
+        with self.assertRaises(ChatError):
+            build_contents({'kind':'wellness','cue':'unknown'})
+
+        url,cleaned=validate_youtube_query('作業用BGM ピアノ')
+        self.assertTrue(url.startswith('https://www.youtube.com/results?search_query='))
+        self.assertEqual(cleaned,'作業用BGM ピアノ')
+        for bad in ('','x'*121,'https://evil.example/watch?v=1','javascript:alert(1)'):
+            with self.assertRaises(ChatError):
+                validate_youtube_query(bad)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store=LocalStore(Path(tmp)/'data')
+            chat=GeminiChat({'GEMINI_API_KEY':'test-secret'},store=store)
+            wav_b64=base64.b64encode(sample_wav()).decode()
+
+            # 1. play_youtube
+            yt_res={'candidates':[{'content':{'parts':[{'text':json.dumps({'transcript':'作業用BGM流して','reply':'ピアノの作業用BGMを探しますね。','tool_call':{'name':'play_youtube','args':{'query':'作業用BGM ピアノ'}}})}]}}]}
+            with patch.object(chat,'_generate',return_value=yt_res):
+                ans=chat.reply_voice({'audio':wav_b64,'history':[]})
+                self.assertEqual(ans['action']['type'],'open_youtube')
+                self.assertTrue(ans['action']['url'].startswith('https://www.youtube.com/results?search_query='))
+
+            # 2. Malicious URL blocked from tool_call
+            bad_yt={'candidates':[{'content':{'parts':[{'text':json.dumps({'transcript':'開いて','reply':'開きます。','tool_call':{'name':'play_youtube','args':{'query':'https://evil.org'}}})}]}}]}
+            with patch.object(chat,'_generate',return_value=bad_yt):
+                ans=chat.reply_voice({'audio':wav_b64,'history':[]})
+                self.assertNotIn('action',ans)
+
+            # 3. add_note, list_notes, delete_note
+            add_n={'candidates':[{'content':{'parts':[{'text':json.dumps({'transcript':'牛乳を買うってメモして','reply':'メモしました。','tool_call':{'name':'add_note','args':{'content':'牛乳を買う','tag':'買い物'}}})}]}}]}
+            with patch.object(chat,'_generate',return_value=add_n):
+                ans=chat.reply_voice({'audio':wav_b64,'history':[]})
+                self.assertEqual(ans['action']['type'],'note_added')
+                self.assertEqual(len(ans['notes']),1)
+                note_id=ans['notes'][0]['id']
+
+            list_n={'candidates':[{'content':{'parts':[{'text':json.dumps({'transcript':'今のメモを教えて','reply':'確認します。','tool_call':{'name':'list_notes','args':{}}})}]}}]}
+            with patch.object(chat,'_generate',return_value=list_n):
+                ans=chat.reply_voice({'audio':wav_b64,'history':[]})
+                self.assertIn('牛乳を買う',ans['text'])
+
+            del_n={'candidates':[{'content':{'parts':[{'text':json.dumps({'transcript':'そのメモ消して','reply':'削除しました。','tool_call':{'name':'delete_note','args':{'id':note_id}}})}]}}]}
+            with patch.object(chat,'_generate',return_value=del_n):
+                ans=chat.reply_voice({'audio':wav_b64,'history':[]})
+                self.assertEqual(ans['notes'],[])
+
+            # 4. add_reminder, list_reminders, delete_reminder
+            add_r={'candidates':[{'content':{'parts':[{'text':json.dumps({'transcript':'15分後に水を飲むって教えて','reply':'15分後にリマインドしますね。','tool_call':{'name':'add_reminder','args':{'title':'水を飲む','minutes_from_now':15}}})}]}}]}
+            with patch.object(chat,'_generate',return_value=add_r):
+                ans=chat.reply_voice({'audio':wav_b64,'history':[]})
+                self.assertEqual(ans['action']['type'],'reminder_added')
+                self.assertEqual(len(ans['reminders']),1)
+                rem_id=ans['reminders'][0]['id']
+
+            del_r={'candidates':[{'content':{'parts':[{'text':json.dumps({'transcript':'リマインダー消して','reply':'消しました。','tool_call':{'name':'delete_reminder','args':{'id':rem_id}}})}]}}]}
+            with patch.object(chat,'_generate',return_value=del_r):
+                ans=chat.reply_voice({'audio':wav_b64,'history':[]})
+                self.assertEqual(ans['reminders'],[])
 
 class FakeChat:
     key='local-secret';model='test-model'

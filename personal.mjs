@@ -1,6 +1,7 @@
 // Personal templates contain only calibrated changes, never coordinates, images or voice.
 const STORAGE_KEY='mimo.motion.v1';
 export const LABELS=['sadLike','smiling','tenseLike','surprised','pucker','softSmile','halfSmile','laughing','puff','pressed','rolled','funnel','sideMouth','raised','oneBrow','squint','wide','fear','discomfort','eyesClosed','thoughtful','yawn','wink'];
+export const DEFAULT_SETTINGS={workMinutes:25,shortBreakMinutes:5,longBreakMinutes:15,cyclesBeforeLong:4,eye2020Minutes:20,eyeRubSensitivity:'medium'};
 const MAX_PER_LABEL=8;
 const pairs=['mouthFrown','mouthSmile','browDown','browOuterUp','eyeWide','eyeSquint','eyeBlink','mouthPress','cheekSquint','mouthStretch','noseSneer','mouthUpperUp'];
 const channels=[...pairs.flatMap(p=>[p+'Left',p+'Right']),'browInnerUp','cheekPuff','mouthFunnel','mouthPucker','mouthRollUpper','mouthRollLower','jawOpen','jawLeft','jawRight','mouthLeft','mouthRight','narrowing'];
@@ -28,6 +29,8 @@ function valid(v){return Array.isArray(v)&&v.length===size&&v.every(x=>Number.is
 export class PersonalMemory{
  constructor(storage){
   this.samples={};this.storage=storage;
+  this.activeProfileId='default';this.profiles=[];this.settings={...DEFAULT_SETTINGS};
+  this.serverSynced=false;this.syncQueue=Promise.resolve();
   try{
    if(storage===undefined&&typeof window!=='undefined')this.storage=window.localStorage;
    const data=JSON.parse(this.storage?.getItem(STORAGE_KEY)||'{}');
@@ -37,6 +40,110 @@ export class PersonalMemory{
     if(Array.isArray(group))this.samples[key]=group.filter(valid).slice(-MAX_PER_LABEL);
    }
   }catch{this.samples={};}
+ }
+ _emitProfile(){
+  if(typeof window!=='undefined'&&typeof CustomEvent==='function'){
+   const active=this.profiles.find(p=>p.id===this.activeProfileId)||null;
+   window.dispatchEvent(new CustomEvent('robot:profile',{detail:{activeProfileId:this.activeProfileId,profiles:this.profiles,profile:active,settings:this.settings}}));
+  }
+ }
+ _writeLocal(next){
+  if(!this.storage)return;
+  try{
+   if(Object.keys(next).length)this.storage.setItem(STORAGE_KEY,JSON.stringify(next));
+   else this.storage.removeItem(STORAGE_KEY);
+  }catch{}
+ }
+ _filterSamples(raw){
+  const clean={};
+  for(const key of [...LABELS,'neutral']){
+   const group=raw?.[key];
+   if(Array.isArray(group)){
+    const kept=group.filter(valid).slice(-MAX_PER_LABEL);
+    if(kept.length)clean[key]=kept;
+   }
+  }
+  return clean;
+ }
+ _applyServerState(data){
+  this.activeProfileId=data.activeProfileId||'default';
+  this.profiles=Array.isArray(data.profiles)?data.profiles:[];
+  const active=this.profiles.find(p=>p.id===this.activeProfileId)||this.profiles[0]||null;
+  this.settings={...DEFAULT_SETTINGS,...(active?.settings||{})};
+  const next=this._filterSamples(active?.samples||{});
+  this.samples=next;
+  this._writeLocal(next);
+  this._emitProfile();
+  return active;
+ }
+ async _postProfile(payload){
+  const res=await fetch('/api/profiles',{method:'POST',headers:{'Content-Type':'application/json','X-Robot-Client':'1'},body:JSON.stringify(payload)});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok)throw Error(data.message||'Không lưu được hồ sơ lên máy chủ.');
+  return data;
+ }
+ async loadProfiles(){
+  if(typeof fetch!=='function')return null;
+  try{
+   const res=await fetch('/api/profiles');
+   if(!res?.ok)return null;
+   const data=await res.json();
+   if(!Array.isArray(data?.profiles))return null;
+   this.serverSynced=true;
+   const active=data.profiles.find(p=>p.id===data.activeProfileId)||data.profiles[0];
+   const serverEmpty=!active?.samples||!Object.keys(active.samples).length;
+   if(serverEmpty&&this.hasStoredSamples){
+    const migrated=await this._postProfile({action:'save_samples',id:active.id,samples:this.samples});
+    this._applyServerState(migrated);
+    return migrated;
+   }
+   this._applyServerState(data);
+   return data;
+  }catch{return null;}
+ }
+ async createProfile(name){
+  const data=await this._postProfile({action:'create',name:String(name||'').trim()||'Hồ sơ mới',settings:this.settings});
+  this.serverSynced=true;
+  this._applyServerState(data);
+  return data;
+ }
+ async switchProfile(id){
+  const data=await this._postProfile({action:'switch',id});
+  this.serverSynced=true;
+  this._applyServerState(data);
+  return data;
+ }
+ async renameProfile(id,name){
+  const data=await this._postProfile({action:'rename',id:id||this.activeProfileId,name});
+  this.serverSynced=true;
+  this._applyServerState(data);
+  return data;
+ }
+ async deleteProfile(id){
+  const data=await this._postProfile({action:'delete',id});
+  this.serverSynced=true;
+  this._applyServerState(data);
+  return data;
+ }
+ async updateSettings(settings){
+  const nextSettings={...this.settings,...settings};
+  this.settings=nextSettings;
+  if(!this.serverSynced){this._emitProfile();return null;}
+  const data=await this._postProfile({action:'save_samples',id:this.activeProfileId,settings:nextSettings});
+  this._applyServerState(data);
+  return data;
+ }
+ async importProfile(rawJson,name){
+  const parsed=typeof rawJson==='string'?JSON.parse(rawJson):rawJson;
+  const payload=name?{action:'import',name,data:parsed}:{action:'import',data:parsed};
+  const data=await this._postProfile(payload);
+  this.serverSynced=true;
+  this._applyServerState(data);
+  return data;
+ }
+ exportProfileData(){
+  const active=this.profiles.find(p=>p.id===this.activeProfileId);
+  return {name:active?.name||'Mặc định',exportedAt:new Date().toISOString(),samples:this.samples,settings:this.settings};
  }
  count(key){return this.samples[key]?.length||0;}
  get hasStoredSamples(){return this.total>0||this.count('neutral')>0;}
@@ -48,6 +155,13 @@ export class PersonalMemory{
    else this.storage.removeItem(STORAGE_KEY);
   }catch{throw Error('Chưa lưu được mẫu trên trình duyệt này. Hãy kiểm tra dung lượng và quyền lưu dữ liệu.');}
   this.samples=next;
+  if(this.serverSynced&&typeof fetch==='function'){
+   const id=this.activeProfileId;
+   this.syncQueue=this.syncQueue.then(()=>this._postProfile({action:'save_samples',id,samples:next}).then(data=>{
+    this.profiles=data.profiles||this.profiles;
+    this._emitProfile();
+   })).catch(err=>console.warn('Profile sync failed',err));
+  }
  }
  remove(label,one=false){
   if(label===null){this.save({});return;}

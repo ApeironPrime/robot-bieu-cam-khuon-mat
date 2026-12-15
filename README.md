@@ -108,8 +108,20 @@ node test-audio.mjs
 node test-voice-conversation.mjs
 node test-robot-pair.mjs
 node test-companion.mjs
-python -m unittest test_gemini -v
+node test-focus.mjs
+node test-tools.mjs
+python -m unittest test_gemini test_local_store -v
 ```
+
+## Trợ lý để bàn thực dụng (PiP, Hồ sơ JSON, Pomodoro & Lệnh tiếng Nhật)
+
+- **Hồ sơ người dùng JSON (`data/`)**: Lưu nhiều hồ sơ biểu cảm (40 chiều / 23 nhãn), cấu hình Pomodoro, ghi chú và nhắc lịch bằng tệp JSON cục bộ qua `/api/profiles`, `/api/notes`, `/api/reminders`. Tự động di trú mẫu cũ từ `localStorage['mimo.motion.v1']` và hỗ trợ Tạo mới / Chuyển đổi / Xuất / Nhập JSON trong mục **Dạy Mimo**. Thư mục `data/` không nằm trong `STATIC_FILES` nên không thể tải trực tiếp qua đường dẫn tĩnh.
+- **Cửa sổ nổi (PiP)**: Bấm **Cửa sổ nổi (PiP)** trên thanh đầu trang để giữ Mimo, đồng hồ Pomodoro, phụ đề tiếng Nhật và 3 nút điều khiển nhanh nổi trên các ứng dụng khác mà không tắt camera/micro khi chuyển tab (dùng Document PiP trên Chrome/Edge và fallback `canvas.captureStream(24)`).
+- **Pomodoro & Nhắc mỏi mắt tức thì**: Bảng **Trợ lý để bàn** cung cấp bộ đếm Pomodoro (mặc định 25/5/15 phút, quy tắc 20-20-20) và bộ phát hiện cục bộ theo thời gian thực cho **ngáp (`yawn`)**, **mỏi mắt (`eyeFatigue`)** và **dụi mắt (`eyeRub`)** với mức độ nhạy (Thấp / Vừa / Cao) và cooldown chống lặp.
+- **Câu lệnh tiếng Nhật mẫu (Tool Calling)**:
+  - Bật nhạc YouTube: 「作業用BGM ピアノを流して」 hoặc 「YouTubeでローファイかけて」
+  - Đặt nhắc lịch: 「15分後に水を飲むって教えて」 hoặc 「18時に会議をリマインドして」
+  - Ghi chú nhanh: 「牛乳を買うってメモして」 / Xem ghi chú: 「今のメモを教えて」 / Xem lịch: 「リマインダーを確認して」
 
 Các kiểm tra này dùng dữ liệu mô phỏng, không gửi yêu cầu tới Gemini hoặc mở camera/micro. Luồng TTS → WAV → nhận giọng → trả lời Nhật cũng đã được kiểm tra với API thật bằng câu nói mẫu; micro thật vẫn cần bạn cấp quyền trong trình duyệt.
 

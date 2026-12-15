@@ -77,3 +77,40 @@ html.teaching .viewport{height:min(32vw,24vh)}.learn-actions label{display:none}
 html.teaching .topline{margin:9px 0}html.teaching .pair{padding:10px 0}.memory-tools button{padding:5px 6px}
 }
 @media(max-width:380px){#demo-toggle svg{display:none}nav{gap:4px}nav button{padding:7px}.brand{font-size:18px}.logo{width:29px;height:29px}}
+#pip-toggle[aria-pressed=true]{color:var(--a);border-color:#397087;background:#132c39}
+.pip-placeholder{height:clamp(275px,39vh,425px);margin:4px 0 32px;display:grid;place-items:center;border:1px dashed #39506a;border-radius:18px;color:var(--muted);font-size:13px;padding:16px;text-align:center}
+.profile-bar,#profile-new-box{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0 6px}
+.profile-bar label{color:#bac9dd}
+.profile-bar select,#profile-new-box input,.inline-form input,.focus-settings input,.focus-settings select{font:inherit;background:#162536;color:#f2f6fb;border:1px solid #415469;border-radius:10px;padding:7px 11px;min-height:38px}
+.profile-bar select{flex:1;min-width:140px}
+.profile-bar button,#profile-new-box button{padding:7px 11px;font-size:13px;border-radius:10px}
+#profile-delete{color:#ffa39a}
+#wellness-toast{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:16px 0 0;padding:12px 16px;border-radius:16px;background:#132134;border:1px solid var(--toast-color,#74baff);box-shadow:0 6px 24px #00000040}
+.toast-body{display:flex;flex-direction:column;gap:2px}.toast-body strong{color:#fff;font-size:14px}.toast-body span{color:#c5d4e6;font-size:13px}
+#toast-close{padding:4px 10px;border-radius:10px;font-size:16px}
+#assistant-panel{margin:18px 0 0;border:1px solid #2c394b;border-radius:22px;background:#111b2a;overflow:hidden}
+#assistant-toggle{width:100%;justify-content:space-between;border:0;border-radius:0;background:#142033;padding:14px 20px;font-size:14px}
+#assistant-toggle:hover:not(:disabled){transform:none;background:#18273e}
+.assistant-badge{color:var(--a);font-variant-numeric:tabular-nums;font-size:13px}
+#assistant-body{padding:18px 20px;border-top:1px solid #243144}
+.assistant-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.assistant-card{background:#0c1421;border:1px solid #263448;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.card-head h3{font-size:15px}.card-head span{font-size:12px;color:var(--a)}
+.pomo-actions,.inline-form{display:flex;flex-wrap:wrap;gap:6px}
+.pomo-actions button,.inline-form button,#save-focus-settings{padding:7px 11px;font-size:12px;border-radius:10px}
+.inline-form input{flex:1;min-width:80px;font-size:13px}#note-tag{flex:0 1 78px}#reminder-minutes{flex:0 0 70px}
+.focus-settings{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;color:var(--muted)}
+.focus-settings label{display:flex;flex-direction:column;gap:4px}.focus-settings input,.focus-settings select{font-size:12px;padding:5px 8px;min-height:32px}
+#save-focus-settings{grid-column:1/-1}
+#youtube-fallback a{display:inline-flex;align-items:center;justify-content:center;width:100%;padding:8px 12px;border-radius:10px;background:#3a1f24;border:1px solid #a25850;color:#ffd0ca;text-decoration:none;font-size:13px;font-weight:700}
+.item-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto}
+.empty-item{color:var(--muted);font-size:12px;padding:6px 2px}
+.list-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:10px;background:#142031;border:1px solid #243347;font-size:13px}
+.list-item.is-done{opacity:.6}.list-item.is-done .item-main span{text-decoration:line-through}
+.item-main{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}.item-main small{font-size:11px;color:var(--muted)}
+.item-tag{font-style:normal;font-size:11px;color:var(--a);background:#132c39;padding:1px 6px;border-radius:6px;align-self:flex-start}
+.item-actions{display:flex;gap:4px;flex:none}
+.mini-btn,.mini-del{padding:3px 8px;font-size:12px;border-radius:8px;min-height:26px}
+.mini-del{color:#ffa39a;border-color:#5a3338}
+@media(max-width:960px){.assistant-grid{grid-template-columns:1fr}}
+@media(max-width:720px){#pip-toggle span{display:none}}

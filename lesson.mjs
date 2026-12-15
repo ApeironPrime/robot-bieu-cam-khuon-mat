@@ -4,8 +4,28 @@ import {personal,LABELS,Capture} from './personal.mjs';
 const $=s=>document.querySelector(s);
 const toggle=$('#teach-toggle'),panel=$('#lesson'),select=$('#lesson-label'),capture=$('#capture');
 const meter=$('#sample-progress'),guide=$('#lesson-guide'),result=$('#lesson-result');
+const profileSelect=$('#profile-select'),profileCreate=$('#profile-create'),profileDelete=$('#profile-delete');
+const profileExport=$('#profile-export'),profileImport=$('#profile-import'),profileFile=$('#profile-file');
+const profileNewBox=$('#profile-new-box'),profileNewName=$('#profile-new-name'),profileNewSave=$('#profile-new-save'),profileNewCancel=$('#profile-new-cancel');
 const labelName=key=>({sadLike:'Buồn',smiling:'Vui · cười',fear:'Lo lắng',yawn:'Ngáp'}[key]||STATES[key][0]);
 let latest=null,recording=null,deletion=null,inLesson=false;
+function renderProfiles(){
+ if(!profileSelect)return;
+ const list=personal.profiles||[];
+ profileSelect.replaceChildren();
+ if(!list.length){
+  profileSelect.append(new Option('Mặc định (trình duyệt)','default'));
+  profileSelect.value='default';
+  if(profileDelete)profileDelete.disabled=true;
+  return;
+ }
+ for(const item of list){
+  const total=Object.values(item.samples||{}).reduce((s,g)=>s+(Array.isArray(g)?g.length:0),0);
+  profileSelect.append(new Option(item.name+(total?' ('+total+')':''),item.id));
+ }
+ profileSelect.value=personal.activeProfileId||list[0].id;
+ if(profileDelete)profileDelete.disabled=list.length<=1||!!recording;
+}
 function status(message){
  if(guide.textContent!==message)guide.textContent=message;
 }
@@ -102,4 +122,62 @@ $('#forget-label').onclick=()=>confirmDelete(false);
 $('#forget-all').onclick=()=>confirmDelete(true);
 $('#confirm-forget').onclick=()=>{if(deletion!==null)forget(deletion==='all'?null:deletion);};
 $('#cancel-forget').onclick=cancel;
-counts();controls();
+if(profileSelect){
+ profileSelect.onchange=async()=>{
+  if(recording||!personal.serverSynced)return;
+  try{
+   await personal.switchProfile(profileSelect.value);
+   counts();controls();
+   result.textContent='Đã chuyển sang hồ sơ “'+(personal.profiles.find(p=>p.id===personal.activeProfileId)?.name||'')+'”.';
+  }catch(error){result.textContent=error.message;}
+ };
+}
+if(profileCreate&&profileNewBox){
+ profileCreate.onclick=()=>{profileNewBox.hidden=false;if(profileNewName){profileNewName.value='';profileNewName.focus?.();}};
+ if(profileNewCancel)profileNewCancel.onclick=()=>{profileNewBox.hidden=true;};
+ if(profileNewSave)profileNewSave.onclick=async()=>{
+  const name=(profileNewName?.value||'').trim()||'Hồ sơ mới';
+  try{
+   await personal.createProfile(name);
+   profileNewBox.hidden=true;
+   renderProfiles();counts();controls();
+   result.textContent='Đã tạo và kích hoạt hồ sơ “'+name+'”.';
+  }catch(error){result.textContent=error.message;}
+ };
+}
+if(profileDelete){
+ profileDelete.onclick=async()=>{
+  if(!personal.serverSynced||(personal.profiles?.length||0)<=1)return;
+  try{
+   await personal.deleteProfile(personal.activeProfileId);
+   renderProfiles();counts();controls();
+   result.textContent='Đã xóa hồ sơ cũ và chuyển về hồ sơ hiện tại.';
+  }catch(error){result.textContent=error.message;}
+ };
+}
+if(profileExport){
+ profileExport.onclick=()=>{
+  const data=personal.exportProfileData?personal.exportProfileData():{name:'Mặc định',samples:personal.samples};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  const link=document.createElement('a');
+  link.href=url;link.download='mimo-profile-'+Date.now()+'.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),5000);
+ };
+}
+if(profileImport&&profileFile){
+ profileImport.onclick=()=>profileFile.click?.();
+ profileFile.onchange=async()=>{
+  const file=profileFile.files?.[0];
+  if(!file)return;
+  try{
+   const text=await file.text();
+   await personal.importProfile(text);
+   renderProfiles();counts();controls();
+   result.textContent='Đã nhập hồ sơ JSON thành công.';
+  }catch(error){result.textContent=error.message||'Tệp JSON hồ sơ không hợp lệ.';}
+  profileFile.value='';
+ };
+}
+window.addEventListener('robot:profile',()=>{renderProfiles();counts();controls();});
+personal.loadProfiles?.().then(()=>{renderProfiles();counts();controls();});
+renderProfiles();counts();controls();

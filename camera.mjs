@@ -6,7 +6,23 @@ const video=$('#webcam');
 const start=$('#camera-start'),stop=$('#camera-stop'),status=$('#camera-status');
 const filter=new FaceMotionFilter();
 const emotionModel=new LocalExpressionModel();let emotionReady=false;
-let teaching=false,voiceStarted=false,voiceEnabled=false,model=null,stream=null,active=false,starting=false,request=0,lastTime=-1,lastInfer=0,lastUI=0,run=0;
+let teaching=false,voiceStarted=false,voiceEnabled=false,model=null,stream=null,active=false,starting=false,request=0,pipTimer=0,pipActive=false,pipWindow=null,micMuted=false,lastTime=-1,lastInfer=0,lastUI=0,run=0;
+function scheduleLoop(){
+ if(!active)return;
+ if(pipActive&&document.hidden){
+  if(pipWindow&&!pipWindow.closed){request=pipWindow.requestAnimationFrame(loop);return;}
+  pipTimer=setTimeout(()=>loop(performance.now()),42);return;
+ }
+ request=requestAnimationFrame(loop);
+}
+window.addEventListener('robot:pip',e=>{pipActive=!!e.detail?.active;pipWindow=e.detail?.window||null;});
+window.addEventListener('robot:mic-toggle',()=>{
+ if(!stream)return;
+ const tracks=stream.getAudioTracks();if(!tracks.length)return;
+ micMuted=!micMuted;
+ for(const t of tracks)t.enabled=!micMuted;
+ window.dispatchEvent(new CustomEvent('robot:mic',{detail:{muted:micMuted,available:true}}));
+});
 function startLabel(){
  $('#start-label').textContent=teaching?'Bật camera học mẫu':voiceEnabled?'Bắt đầu trò chuyện':'Bật camera';
 }
@@ -22,12 +38,13 @@ function cameraError(e){
  return messages[e.name]||'Không khởi động được camera. '+e.message;
 }
 function stopCamera(message='Bắt đầu để hai robot nhận biểu cảm và trò chuyện.'){
- run++;starting=false;active=false;cancelAnimationFrame(request);
+ run++;starting=false;active=false;cancelAnimationFrame(request);if(pipTimer&&typeof clearTimeout==='function'){clearTimeout(pipTimer);pipTimer=0;}
+ if(pipWindow&&!pipWindow.closed)try{pipWindow.cancelAnimationFrame(request);}catch{}
  if(stream){for(const track of stream.getTracks())track.stop();stream=null;}
  video.pause();video.srcObject=null;
  start.disabled=!model;start.hidden=false;stop.disabled=true;stop.hidden=true;
- voiceStarted=false;filter.reset();emotionModel.reset();lastTime=-1;lastInfer=0;lastUI=0;
- $('#expression-label').textContent='Chờ camera';$('#replay').hidden=false;say(message);window.dispatchEvent(new CustomEvent('robot:session',{detail:{active:false}}));window.dispatchEvent(new CustomEvent('robot:tracking',{detail:{active:false}}));
+ voiceStarted=false;micMuted=false;filter.reset();emotionModel.reset();lastTime=-1;lastInfer=0;lastUI=0;
+ $('#expression-label').textContent='Chờ camera';$('#replay').hidden=false;say(message);window.dispatchEvent(new CustomEvent('robot:mic',{detail:{muted:false,available:false}}));window.dispatchEvent(new CustomEvent('robot:session',{detail:{active:false}}));window.dispatchEvent(new CustomEvent('robot:tracking',{detail:{active:false}}));
  window.dispatchEvent(new CustomEvent('robot:observation',{detail:{motion:null,now:performance.now()}}));
 }
 function loop(now){
@@ -54,7 +71,7 @@ function loop(now){
    }
   }
  }catch(e){stopCamera('Nhận diện bị gián đoạn. Bạn có thể bật camera để thử lại.');console.error(e);return;}
- request=requestAnimationFrame(loop);
+ scheduleLoop();
 }
 start.addEventListener('click',async()=>{
  if(active||starting||!model)return;
@@ -87,8 +104,8 @@ start.addEventListener('click',async()=>{
    $('#your-message').textContent='Đang dùng camera';$('#user-state').textContent='Không thu âm';
    $('#robot-message').textContent='Tương tác bằng biểu cảm';$('#companion-state').textContent='Giọng nói đang tắt';
   }else $('#voice-status').textContent='Mimo sẽ chào bạn sau khi hiệu chỉnh.';
-
-  request=requestAnimationFrame(loop);
+  micMuted=false;window.dispatchEvent(new CustomEvent('robot:mic',{detail:{muted:false,available:!!stream.getAudioTracks().length}}));
+  scheduleLoop();
  }catch(e){
   if(ticket!==run){acquired?.getTracks().forEach(t=>t.stop());return;}
   stopCamera(cameraError(e));
@@ -102,7 +119,7 @@ window.addEventListener('robot:calibrated',()=>{
 });
 stop.addEventListener('click',()=>stopCamera(teaching?'Đã dừng camera. Mẫu đã lưu vẫn được giữ.':undefined));
 window.addEventListener('pagehide',()=>stopCamera());
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&(active||starting))stopCamera('Đã tắt camera và micro khi bạn rời trang. Bấm Bắt đầu để tiếp tục.');});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!pipActive&&(active||starting))stopCamera('Đã tắt camera và micro khi bạn rời trang. Bấm Bắt đầu để tiếp tục.');});
 async function init(){
  try{
   const {FaceLandmarker,FilesetResolver}=await import('./vendor/vision_bundle.mjs');
